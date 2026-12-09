@@ -4761,6 +4761,8 @@ async function saveHWWithFile() {
 
   // ตรวจ plan limit (เฉพาะงานใหม่ ไม่ใช่ update)
   const room=_hwRoom;
+  if(!num||isNaN(num)){toast('กรุณากรอกลำดับชิ้นงาน','warn');return;}
+  if(!title){toast('กรุณากรอกชื่อชิ้นงาน','warn');return;}
   if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}
   const isNewHW=!DB.homeworks.find(h=>h.num===num&&h.room===room);
   if(isNewHW) {
