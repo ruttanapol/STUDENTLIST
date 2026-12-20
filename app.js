@@ -6710,6 +6710,14 @@ var _AG_BG={p:'#fff',x:'#FEE2E2',l:'#FEF3C7',s:'#FFE4E6',k:'#EDE9FE'};
 function _agRoomKey(r){return String(r).replace(/[^a-zA-Z0-9ก-ฮ]/g,'_');}
 function _agKey(){return 'agrid_t'+(DB.currentTerm||1)+'_'+_agRoomKey(_ag.room)+'_'+_ag.sid;}
 function _agFull(k){return CURRENT_TEACHER?k+'_'+CURRENT_TEACHER.id:k;}
+function _agCodes(){return (_ag.subjects&&_ag.subjects.__codes)||{};}
+function _agList(){
+  var codes=_agCodes(),out=[],seen={};
+  try{(getSubjectNames()||[]).forEach(function(n){var id='d_'+_agRoomKey(n);if(seen[id])return;seen[id]=1;out.push({id:id,name:n,code:codes[n]||'',db:true});});}catch(e){}
+  (_ag.subjects[_ag.room]||[]).forEach(function(x){if(!seen[x.id])out.push(x);});
+  return out;
+}
+function _agCur(){return _agList().filter(function(x){return x.id===_ag.sid;})[0];}
 function _agStudents(){return DB.students.filter(function(s){return s.room===_ag.room&&(!s.status||s.status==='active');}).sort(stuCmp);}
 function _agDateObj(ds){return new Date(ds+'T00:00:00');}
 function _agSortCols(){var d=_ag.data;if(!d)return;d.cols=d.cols.map(function(c,i){return {c:c,i:i};}).sort(function(a,b){return a.c.date<b.c.date?-1:a.c.date>b.c.date?1:a.i-b.i;}).map(function(x){return x.c;});}
@@ -6744,7 +6752,7 @@ async function _agLoadSubjects(){
 }
 async function _agSaveSubjects(){await sbSaveSettings('agrid_subjects',_ag.subjects);}
 function _agPickSubject(){
-  var list=_ag.subjects[_ag.room]||[];
+  var list=_agList();
   if(!list.length){_ag.sid='';return;}
   if(!list.some(function(x){return x.id===_ag.sid;}))_ag.sid=list[0].id;
 }
@@ -6791,7 +6799,7 @@ function _agRender(){
   var ov=document.getElementById('ag-ov');if(!ov)return;
   var rooms=(DB.rooms&&DB.rooms.length?DB.rooms:[...new Set(DB.students.map(function(s){return s.room;}))]).filter(Boolean)
     .slice().sort(function(a,b){return String(a).localeCompare(String(b),'th',{numeric:true});});
-  var list=_ag.subjects[_ag.room]||[];
+  var list=_agList();
   var term=DB.currentTerm||1;
   var sel='padding:0 8px;height:38px;min-height:0;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14px;font-weight:700;font-family:Sarabun,sans-serif;background:#fff;width:auto;';
   var btn='height:38px;padding:0 12px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;white-space:nowrap;';
@@ -6863,11 +6871,11 @@ var _agIn='width:100%;height:42px;min-height:0;border:1.5px solid #CBD5E1;border
 var _agBtn='flex:1;height:44px;border-radius:12px;border:none;font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;';
 function _agToday(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function _agOpenSubjectModal(edit){
-  var cur=edit?(_ag.subjects[_ag.room]||[]).filter(function(x){return x.id===_ag.sid;})[0]:null;
+  var cur=edit?_agCur():null;
   _agModal('<div style="font-size:16px;font-weight:800;margin-bottom:8px;">'+(cur?'⚙️ แก้ไขรายวิชา':'＋ เพิ่มรายวิชา')+' · '+escapeHtml(_ag.room)+'</div>'
-   +'<label style="font-size:13px;font-weight:700;">ชื่อรายวิชา</label><input id="ag-sn" value="'+(cur?escapeHtml(cur.name):'')+'" placeholder="เช่น วิทยาศาสตร์เพิ่มเติม 1" style="'+_agIn+'">'
+   +'<label style="font-size:13px;font-weight:700;">ชื่อรายวิชา</label><input id="ag-sn" '+(cur&&cur.db?'readonly ':'')+'value="'+(cur?escapeHtml(cur.name):'')+'" placeholder="เช่น วิทยาศาสตร์เพิ่มเติม 1" style="'+_agIn+'">'
    +'<label style="font-size:13px;font-weight:700;">รหัสวิชา</label><input id="ag-sc" value="'+(cur?escapeHtml(cur.code||''):'')+'" placeholder="เช่น ว21201" style="'+_agIn+'">'
-   +'<div style="display:flex;gap:8px;">'+(cur?'<button onclick="_agDeleteSubject()" style="'+_agBtn+'background:#FEE2E2;color:#B91C1C;">ลบวิชา</button>':'<button onclick="_agCloseModal()" style="'+_agBtn+'background:#F1F5F9;">ยกเลิก</button>')
+   +'<div style="display:flex;gap:8px;">'+(cur&&cur.db?'<div style="flex:1;font-size:12px;color:#64748B;align-self:center;">ชื่อวิชาดึงมาจากแท็บ "วิชา" (แก้/ลบที่นั่น)</div>':cur?'<button onclick="_agDeleteSubject()" style="'+_agBtn+'background:#FEE2E2;color:#B91C1C;">ลบวิชา</button>':'<button onclick="_agCloseModal()" style="'+_agBtn+'background:#F1F5F9;">ยกเลิก</button>')
    +'<button onclick="_agSaveSubject('+(cur?'true':'false')+')" style="'+_agBtn+'background:#2563EB;color:#fff;">บันทึก</button></div>');
   setTimeout(function(){var e=document.getElementById('ag-sn');if(e)e.focus();},80);
 }
@@ -6877,7 +6885,9 @@ async function _agSaveSubject(edit){
   var btn=document.querySelector('#ag-modal button[onclick^="_agSaveSubject"]');if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='กำลังบันทึก...';}
   try{
     var list=_ag.subjects[_ag.room]=_ag.subjects[_ag.room]||[];
-    if(edit){var c=list.filter(function(x){return x.id===_ag.sid;})[0];if(c){c.name=name;c.code=code;}}
+    var cc=edit?_agCur():null;
+    if(cc&&cc.db){var cd=_ag.subjects.__codes=_ag.subjects.__codes||{};if(code)cd[cc.name]=code;else delete cd[cc.name];}
+    else if(edit){var c=list.filter(function(x){return x.id===_ag.sid;})[0];if(c){c.name=name;c.code=code;}}
     else{var id='s'+Date.now().toString(36);list.push({id:id,name:name,code:code});_ag.sid=id;_ag.data={cols:[],marks:{},nextId:1};}
     await _agSaveSubjects();
     toast(edit?'แก้ไขรายวิชาแล้ว ✅':'เพิ่มรายวิชาแล้ว ✅');
@@ -6921,7 +6931,7 @@ function _agDeleteCol(cid){
 }
 /* ---------- ส่งออก: ฟอร์มพิมพ์ตามแบบของโรงเรียน ---------- */
 function _agHeadInfo(){
-  var sub=(_ag.subjects[_ag.room]||[]).filter(function(x){return x.id===_ag.sid;})[0]||{name:'',code:''};
+  var sub=_agCur()||{name:'',code:''};
   var school=(typeof lsGet==='function'&&lsGet('school_name'))||'โรงเรียนบ้านฉางกาญจนกุลวิทยา';
   var cols=_ag.data.cols,term=DB.currentTerm||1,yr=new Date().getFullYear();
   if(cols.length){var f=_agDateObj(cols[0].date);yr=f.getFullYear();if(term===2&&f.getMonth()<=3)yr--;}
