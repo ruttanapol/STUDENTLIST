@@ -702,3 +702,4 @@ a[download]:active { transform:scale(0.96); }
 /* ===== ช่องกรอกในหน้าตารางคะแนน / เครื่องคิดคะแนน (override input global ที่สูง 48px) ===== */
 #gs-ov input,#calc-ov input,#sf-ov input{min-height:0;box-shadow:none;}
 #gs-ov input:focus,#calc-ov input:focus{box-shadow:0 0 0 2px rgba(79,142,247,.25);}
+#stats-grid{margin-bottom:10px;}
