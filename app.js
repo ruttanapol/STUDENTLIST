@@ -575,6 +575,12 @@ function showRealtimeDot() {
 
 // รหัสนักเรียนอาจซ้ำกันข้ามห้อง (เช่นเลขที่ 1-40 ใช้ซ้ำทุกห้อง) และ "เลขที่งาน" ก็รีเซ็ตใหม่ทุกห้องเช่นกัน
 // ดังนั้น key ที่ใช้อ้างอิงการส่งงานของนักเรียนแต่ละคน ต้องรวม "ห้อง" เข้าไปด้วยเสมอ ไม่งั้นข้อมูลจะไปทับกันข้ามห้อง
+// เลขที่นักเรียน: นับเฉพาะคนที่ยังเรียนอยู่ในห้องเดียวกัน เรียงตามรหัส (คนลาออก/ย้าย/ลาพัก = '-')
+function stuNo(s){
+  if(!s||(s.status&&s.status!=='active'))return '-';
+  var n=0;(DB.students||[]).forEach(function(x){if(x.room===s.room&&(!x.status||x.status==='active')&&String(x.id).localeCompare(String(s.id))<=0)n++;});
+  return n||'-';
+}
 function subKey(sid, hwNum, room, term) {
   return sid + '_' + hwNum + '_' + (room || '') + '_t' + (term || 1);
 }
@@ -3233,7 +3239,7 @@ function buildExportData(){
     const hwTotalMax=selectedHWs.reduce((s,h)=>s+(h.maxScore||100),0);
     const students=DB.students.filter(s=>s.room===room).sort((a,b)=>a.id.localeCompare(b.id));
     const rows=students.map((s,idx)=>{
-      const row={เลขที่:idx+1,เลขประจำตัว:s.id,'ชื่อ-นามสกุล':s.name,ห้อง:s.room};
+      const row={เลขที่:stuNo(s),เลขประจำตัว:s.id,'ชื่อ-นามสกุล':s.name,ห้อง:s.room};
       let totalScore=0,totalMax=0,doneCount=0;
       selectedHWs.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];const maxScore=authMaxScore(h,sub);if(sub){doneCount++;const sc=clampedItemScore(sub,maxScore);totalScore+=sc;totalMax+=maxScore;row['งานครั้งที่ '+h.num]=(sub.score!==null&&sub.score!==undefined)?sub.score:(sub.maxScore||h.maxScore||100);}else{totalMax+=maxScore;row['งานครั้งที่ '+h.num]='—';}});
       row['ส่งแล้ว']=doneCount+'/'+selectedHWs.length;
@@ -5571,7 +5577,7 @@ function renderPrimaryGrade() {
         </tr></thead>
         <tbody>
           ${rows.map((r,i)=>`<tr style="background:${i%2===0?'#fff':'#FAFAFA'};">
-            <td style="color:var(--text3);">${i+1}</td>
+            <td style="color:var(--text3);">${stuNo(r.s)}</td>
             <td style="font-weight:600;">${r.s.name}</td>
             <td><span class="room-pill">${r.s.room}</span></td>
             <td style="text-align:center;color:var(--purple);font-weight:700;">${r.hwPct.toFixed(1)}</td>
@@ -5600,7 +5606,7 @@ async function exportPrimaryGradeExcel() {
       const exam=examMatched[s.id]??null;
       const total=exam!==null?(hwPct*0.5+exam*0.5):hwPct;
       const grade=calculateGrade(total);
-      return[i+1,s.id,s.name,s.room,hwPct.toFixed(1),exam??'',total.toFixed(1),grade.grade,grade.gpa];
+      return[stuNo(s),s.id,s.name,s.room,hwPct.toFixed(1),exam??'',total.toFixed(1),grade.grade,grade.gpa];
     })
   ];
   const ws=XLSX.utils.aoa_to_sheet(wsData);
@@ -5706,7 +5712,7 @@ function renderSecGrade() {
         </tr></thead>
         <tbody>
           ${rows.map((r,i)=>`<tr style="background:${i%2===0?'#fff':'#FAFAFA'};">
-            <td style="color:var(--text3);">${i+1}</td>
+            <td style="color:var(--text3);">${stuNo(r.s)}</td>
             <td style="font-weight:600;">${r.s.name}</td>
             <td><span class="room-pill">${r.s.room}</span></td>
             <td style="text-align:center;color:var(--purple);font-weight:700;">${r.prePct.toFixed(1)}</td>
@@ -5746,7 +5752,7 @@ async function exportSecGradeExcel() {
       const mid=midMatched[s.id]??null; const fin=finMatched[s.id]??null;
       let total=prePct*wPre+postPct*wPost+(mid!==null?mid*wMid:0)+(fin!==null?fin*wFin:0);
       const grade=calculateGrade(total);
-      return[i+1,s.id,s.name,s.room,prePct.toFixed(1),mid??'',postPct.toFixed(1),fin??'',total.toFixed(1),grade.grade,grade.gpa];
+      return[stuNo(s),s.id,s.name,s.room,prePct.toFixed(1),mid??'',postPct.toFixed(1),fin??'',total.toFixed(1),grade.grade,grade.gpa];
     })
   ];
   const ws=XLSX.utils.aoa_to_sheet(wsData);
@@ -6494,11 +6500,10 @@ function _gsRender(){
   thr.appendChild(tht);thr.appendChild(thg);thead.appendChild(thr);
   var tbody=document.createElement('tbody');
   var stMap={'withdrawn':'⛔','transferred':'🔄','leave':'💤'};
-  var _runNo=0;
   stus.forEach(function(s,i){
     var tr=document.createElement('tr');tr.dataset.sid=s.id;
     var isIn=s.status&&s.status!=='active';
-    var tdN=document.createElement('td');tdN.style.cssText='position:sticky;left:0;z-index:2;background:#F8FAFC;border-bottom:1px solid #E2E8F0;border-right:1px solid #E2E8F0;width:'+NW+'px;min-width:'+NW+'px;text-align:center;font-size:11px;color:#94A3B8;padding:6px 2px;vertical-align:middle;';if(isIn){tdN.textContent='-';}else{_runNo++;tdN.textContent=_runNo;}
+    var tdN=document.createElement('td');tdN.style.cssText='position:sticky;left:0;z-index:2;background:#F8FAFC;border-bottom:1px solid #E2E8F0;border-right:1px solid #E2E8F0;width:'+NW+'px;min-width:'+NW+'px;text-align:center;font-size:11px;color:#94A3B8;padding:6px 2px;vertical-align:middle;';tdN.textContent=stuNo(s);
     var tdNm=document.createElement('td');tdNm.style.cssText='position:sticky;left:'+NW+'px;z-index:2;background:'+(isIn?'#FAFAFA':'#fff')+';border-bottom:1px solid #E2E8F0;border-right:2px solid #BFDBFE;width:'+NW2+'px;min-width:'+NW2+'px;padding:4px 8px;vertical-align:middle;'+(isIn?'opacity:.6;':'');
     var stBtn=document.createElement('button');stBtn.innerHTML='⋮';stBtn.title='สถานะ';stBtn.style.cssText='border:none;background:none;cursor:pointer;font-size:13px;color:#94A3B8;float:right;padding:0 2px;';var _sid=s.id;stBtn.onclick=function(){openStatusMenu(_sid);};
     var nm=document.createElement('div');nm.style.cssText='font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:'+(isIn?'#94A3B8':'#0F172A')+';'+(isIn?'text-decoration:line-through;':'');nm.textContent=s.name;
@@ -7075,7 +7080,7 @@ function _sgsRenderTable(){
     var rowBg=isInactive?'#F8FAFC':i%2===0?'#fff':'#FAFBFF';
 
     html+='<tr data-sid="'+s.id+'" style="background:'+rowBg+(isInactive?';opacity:.55':'')+';">'
-      +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;color:#94A3B8;font-size:11px;">'+(i+1)+'</td>'
+      +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;color:#94A3B8;font-size:11px;">'+stuNo(s)+'</td>'
       +'<td style="padding:8px 10px;border-bottom:1px solid #F1F5F9;font-weight:600;color:'+( isInactive?'#94A3B8':'#0F172A')+';'+(isInactive?'text-decoration:line-through;':'')+'">'+s.name+'<div style="font-size:10px;color:#94A3B8;font-weight:400;">'+s.id+'</div></td>'
       +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:700;color:#7C3AED;">'+actual+'</td>';
 
@@ -7166,7 +7171,7 @@ function _sgsCopyTable(){
     var tot=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[s.id]&&_sgsScores[s.id][sec.id])||0);},0);
     tot=Math.round(tot*100)/100;
     var ok=Math.abs(tot-actual)<0.01;
-    rows.push([(i+1),s.id,s.name,actual].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).join('\t'));
+    rows.push([stuNo(s),s.id,s.name,actual].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).join('\t'));
   });
   if(navigator.clipboard){
     navigator.clipboard.writeText(rows.join('\n')).then(function(){if(typeof toast==='function')toast('คัดลอกตารางแล้ว ✅');});
@@ -7189,7 +7194,7 @@ function _sgsPrint(){
     var isInactive=s.status&&s.status!=='active';
     var stLabel={'withdrawn':'(ลาออก)','transferred':'(ย้ายออก)','leave':'(ลาพัก)'};
     return '<tr style="'+(i%2===0?'background:#fff':'background:#F8FAFF')+(isInactive?';opacity:.6':'')+'">'+
-      '<td style="padding:6px;border:1px solid #ccc;text-align:center;color:#999;font-size:11px;">'+(i+1)+'</td>'+
+      '<td style="padding:6px;border:1px solid #ccc;text-align:center;color:#999;font-size:11px;">'+stuNo(s)+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;font-size:11px;color:#999;">'+(s.id)+'</td>'+
       '<td style="padding:6px 8px;border:1px solid #ccc;font-weight:600;'+(isInactive?'text-decoration:line-through;color:#94A3B8;':'')+'">'+s.name+(isInactive?' '+(stLabel[s.status]||''):'')+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:700;color:#7C3AED;">'+actual+'</td>'+
@@ -8545,7 +8550,7 @@ function _buildStudentList(students) {
       </button>`;
     }).join('');
     return `<div style="display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid #F1F5F9;">
-      <div style="width:20px;text-align:center;font-size:11px;color:var(--text3);flex-shrink:0;">${idx+1}</div>
+      <div style="width:20px;text-align:center;font-size:11px;color:var(--text3);flex-shrink:0;">${stuNo(s)}</div>
       <div style="flex:1;font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div>
       <div style="display:flex;gap:3px;flex-shrink:0;">${btns}</div>
     </div>`;
@@ -8715,7 +8720,7 @@ function _buildAttExportRows() {
   const rows = students.map((s,i) => {
     const st = _attRecords[s.id] || 'present';
     const cfg = ATT_STATUS[st];
-    return { เลขที่:i+1, รหัส:s.id, ชื่อ:s.name, ห้อง:s.room, สถานะ:`${cfg.icon} ${cfg.label}`, ประเภท:cfg.label };
+    return { เลขที่:stuNo(s), รหัส:s.id, ชื่อ:s.name, ห้อง:s.room, สถานะ:`${cfg.icon} ${cfg.label}`, ประเภท:cfg.label };
   });
   const counts = {};
   Object.keys(ATT_STATUS).forEach(k => counts[k] = rows.filter(r=>r.ประเภท===ATT_STATUS[k].label).length);
@@ -9095,7 +9100,7 @@ function _buildAttStatsTableHTML(room, students, dates, dayMap, forPrint = false
       cells += `<td style="${tdS}background:${bg};color:${tc};font-weight:700;">${sym}</td>`;
     });
     return `<tr>
-      <td style="${tdS}">${idx+1}</td>
+      <td style="${tdS}">${stuNo(s)}</td>
       <td style="${tdS}">${s.id}</td>
       <td style="${cs}padding:2px 6px;font-size:11px;text-align:left;">${escapeHtml(s.name)}</td>
       ${cells}
