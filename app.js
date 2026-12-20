@@ -6743,6 +6743,15 @@ function _agWeekNo(ds){
 function _agN(c){return Math.max(1,parseInt(c.n)||1);}
 function _agHours(){var h=0;_ag.data.cols.forEach(function(c){h+=_agN(c);});return h;}
 function _agHrLabel(i){var st=1;for(var k=0;k<i;k++)st+=_agN(_ag.data.cols[k]);var n=_agN(_ag.data.cols[i]);return n===1?String(st):(n===2?st+'⧄'+(st+1):st+'⧄'+(st+n-1));}
+function _agHrCell(i,h,fs){
+  var n=_agN(_ag.data.cols[i]);
+  if(n===1)return _agHrLabel(i);
+  var st=1;for(var k=0;k<i;k++)st+=_agN(_ag.data.cols[k]);
+  return '<div style="position:relative;height:'+h+';min-width:100%;">'
+   +'<svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 10" style="position:absolute;left:0;top:0;"><line x1="0" y1="10" x2="10" y2="0" stroke="#334155" stroke-width="0.5" vector-effect="non-scaling-stroke" style="stroke-width:1px;"/></svg>'
+   +'<span style="position:absolute;left:2px;top:0;font-size:'+fs+';line-height:1.1;">'+st+'</span>'
+   +'<span style="position:absolute;right:2px;bottom:0;font-size:'+fs+';line-height:1.1;">'+(st+n-1)+'</span></div>';
+}
 function _agPct(t){var h=_agHours();return h?(((t.p+t.l)/h)*100).toFixed(0)+'%':'-';}
 function _agMark(sid,cid){var m=_ag.data.marks[sid];return (m&&m[cid])||'p';}
 function _agTotals(sid){
@@ -6865,7 +6874,7 @@ function _agTableHTML(){
   mo=mgroups.map(function(g){return '<th colspan="'+g.n+'" style="'+ths(0)+'">'+g.m+'</th>';}).join('');
   wk=wgroups.map(function(g){return '<th colspan="'+g.n+'" style="'+ths(22)+'">'+g.k+'</th>';}).join('');
   dy=cols.map(function(c){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(44)+'cursor:pointer;'+(_agN(c)>1?'min-width:46px;width:46px;':w)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  hr=cols.map(function(c,i){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(66)+'cursor:pointer;white-space:nowrap;">'+_agHrLabel(i)+'</th>';}).join('');
+  hr=cols.map(function(c,i){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(66)+'cursor:pointer;white-space:nowrap;'+(_agN(c)>1?'padding:0;':'')+'">'+_agHrCell(i,'30px','11px')+'</th>';}).join('');
   var fixed=function(rows,label,sticky){return '';};
   var left='<th rowspan="4" style="'+th+'min-width:34px;left:0;z-index:4;">เลขที่</th><th rowspan="4" style="'+th+'min-width:58px;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+th+'min-width:150px;left:34px;z-index:4;">ชื่อ - สกุล</th>';
   var lab=function(t,top){return '';};
@@ -6975,7 +6984,7 @@ function _agExportPDF(){
   var mo=grp(cols,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
   var wk=grp(cols,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
   var dy=cols.map(function(c){return '<th style="'+b+(_agN(c)>1?'width:11mm;':cw)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  var hr=cols.map(function(c,i){return '<th style="'+b+(_agN(c)>1?'width:11mm;':cw)+'">'+_agHrLabel(i)+'</th>';}).join('');
+  var hr=cols.map(function(c,i){return '<th style="'+b+(_agN(c)>1?'width:11mm;padding:0;':cw)+'">'+_agHrCell(i,'7mm','8pt')+'</th>';}).join('');
   var rows=stus.map(function(s){
     var t=_agTotals(s.id);
     return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
