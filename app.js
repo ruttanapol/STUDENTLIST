@@ -576,6 +576,7 @@ function showRealtimeDot() {
 // รหัสนักเรียนอาจซ้ำกันข้ามห้อง (เช่นเลขที่ 1-40 ใช้ซ้ำทุกห้อง) และ "เลขที่งาน" ก็รีเซ็ตใหม่ทุกห้องเช่นกัน
 // ดังนั้น key ที่ใช้อ้างอิงการส่งงานของนักเรียนแต่ละคน ต้องรวม "ห้อง" เข้าไปด้วยเสมอ ไม่งั้นข้อมูลจะไปทับกันข้ามห้อง
 // เลขที่นักเรียน: นับเฉพาะคนที่ยังเรียนอยู่ในห้องเดียวกัน เรียงตามรหัส (คนลาออก/ย้าย/ลาพัก = '-')
+var STU_ST_LABEL={'withdrawn':'⛔ ลาออก','transferred':'🔄 ย้ายออก','leave':'💤 ลาพัก'};
 function stuCmp(a,b){
   var sa=((DB.seqNums||{})[a.room]||{})[a.id]||999,sb=((DB.seqNums||{})[b.room]||{})[b.id]||999;
   return (a.room||'').localeCompare(b.room||'')||(sa-sb)||String(a.id).localeCompare(String(b.id));
@@ -2718,7 +2719,7 @@ async function saveEditStu(){
   try {
     await sbUpdateStudent(oldId,{id:newId,name:newName,room:newRoom});
     // บันทึก seqNum
-    if(seqVal>0){
+    {
       const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
       const seqKey='seq_nums_'+tid;
       if(!DB.seqNums[newRoom])DB.seqNums[newRoom]={};
@@ -2726,10 +2727,11 @@ async function saveEditStu(){
       if(oldId!==newId||newRoom!==document.getElementById('edit-stu-old-id').dataset.room){
         for(const rm in DB.seqNums){if(DB.seqNums[rm][oldId]){delete DB.seqNums[rm][oldId];}}
       }
-      DB.seqNums[newRoom][newId]=seqVal;
+      if(seqVal>0)DB.seqNums[newRoom][newId]=seqVal;else delete DB.seqNums[newRoom][newId];
       try{await sbSaveSettings(seqKey,DB.seqNums);}catch(e){}
     }
     closeEditStu();
+    try{if(typeof _gsRefreshIfOpen==='function')_gsRefreshIfOpen();}catch(e){}
     actionPopupDone('แก้ไขเรียบร้อย ✅',newName+(newRoom?' · '+newRoom:''),'edit');
     setTimeout(()=>{renderManage();if(_editStuFromRoom){viewRoomStudents(_editStuFromRoom);_editStuFromRoom='';}},100);
   } catch(e){toast('แก้ไขไม่สำเร็จ: '+e.message,'err');}
@@ -3370,11 +3372,7 @@ function renderStudentsListManage(){
   ).sort((a,b)=>{
     const roomCmp=(a.room||'').localeCompare(b.room||'','th',{numeric:true,sensitivity:'base'});
     if(roomCmp!==0)return roomCmp;
-    // เรียงตาม seqNum ภายในห้อง
-    const sa=(DB.seqNums[a.room]||{})[a.id]||999;
-    const sb=(DB.seqNums[b.room]||{})[b.id]||999;
-    if(sa!==sb)return sa-sb;
-    return a.id.localeCompare(b.id);
+    return stuCmp(a,b);
   });
   const cnt=document.getElementById('manage-stu-count');
   if(cnt) cnt.textContent = list.length+' คน';
@@ -3385,11 +3383,12 @@ function renderStudentsListManage(){
   tbody.innerHTML=list.map(s=>{
     const hws=termHWs().filter(h=>!h.room||h.room===s.room);
     const doneCount=hws.filter(h=>DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]).length;
-    const seqNum=(DB.seqNums[s.room]||{})[s.id]||'';
-    return `<tr>
-      <td style="font-size:12px;color:var(--text2);text-align:center;">${seqNum||'—'}</td>
+    const seqNum=stuNo(s);
+    const isIn=s.status&&s.status!=='active';
+    return `<tr style="${isIn?'opacity:.55;':''}">
+      <td style="font-size:12px;color:var(--text2);text-align:center;">${seqNum}</td>
       <td style="font-size:12px;color:var(--text2);">${escapeHtml(s.id)}</td>
-      <td style="font-size:13px;font-weight:600;">${escapeHtml(s.name)}</td>
+      <td style="font-size:13px;font-weight:600;${isIn?'text-decoration:line-through;':''}">${escapeHtml(s.name)}${isIn?' <span style="font-size:11px;text-decoration:none;display:inline-block;">'+(STU_ST_LABEL[s.status]||'')+'</span>':''}</td>
       <td style="font-size:12px;color:var(--text2);">${escapeHtml(s.room||'—')}</td>
       <td style="white-space:nowrap;">
         <button onclick="openStudentScoreModal('${s.id}')" title="ค้นหา/แก้ไขคะแนนทุกชิ้นงาน" style="padding:5px 8px;font-size:11px;font-weight:700;border-radius:7px;border:1.5px solid var(--purple);background:var(--purple-light);color:var(--purple);cursor:pointer;">📊 ${doneCount}/${hws.length}</button>
@@ -3566,7 +3565,7 @@ function renderManage(){
   const chips=document.getElementById('room-chips');
   if(chips)chips.innerHTML=allRooms.length
     ?allRooms.map(r=>{
-        const cnt=DB.students.filter(s=>s.room===r).length;
+        const cnt=_roomCountTxt(r).replace(' คน','');
         return `<div class="room-card" style="cursor:pointer;" onclick="viewRoomStudents('${r}')" title="ดูรายชื่อนักเรียน">
           <div style="display:flex;flex-direction:column;gap:2px;">
             <div class="room-card-name">${r}</div>
@@ -4618,10 +4617,15 @@ function toggleHWManual() {
 
 
 // ===== ROOM STUDENTS MODAL =====
+function _roomCountTxt(room){
+  const all=DB.students.filter(s=>s.room===room);
+  const act=all.filter(s=>!s.status||s.status==='active').length;
+  return act+' คน'+(act!==all.length?' (ไม่ปกติ '+(all.length-act)+')':'');
+}
 function viewRoomStudents(room) {
   const students = DB.students.filter(s => s.room === room);
   document.getElementById('room-stu-modal-title').textContent = '🏫 ' + room;
-  document.getElementById('room-stu-modal-count').textContent = students.length + ' คน';
+  document.getElementById('room-stu-modal-count').textContent = _roomCountTxt(room);
   document.getElementById('room-stu-search').value = '';
   renderRoomModal(students);
   document.getElementById('room-stu-modal').style.display = 'flex';
@@ -4642,28 +4646,26 @@ function renderRoomModal(students){
   // เรียงตาม seqNum ถ้ามี
   const room=students[0]&&students[0].room||'';
   const seqMap=DB.seqNums[room]||{};
-  const sorted=[...students].sort((a,b)=>{
-    const sa=seqMap[a.id]||999,sb=seqMap[b.id]||999;
-    if(sa!==sb)return sa-sb;
-    return a.id.localeCompare(b.id);
-  });
+  const sorted=[...students].sort(stuCmp);
   el.innerHTML=sorted.map((s,i)=>{
     const seq=seqMap[s.id]||'';
     const sh=termHWs().filter(h=>!h.room||h.room===s.room);
     const hc=sh.length;
     const dc=sh.filter(h=>DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]).length;
     const pct=hc>0?Math.round(dc/hc*100):0;
-    const seqLabel=seq?seq:(i+1);
+    const seqLabel=stuNo(s);
+    const isIn=s.status&&s.status!=='active';
     return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--border);">
       <div style="width:30px;height:30px;border-radius:50%;background:var(--purple-light);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--purple);flex-shrink:0;">${seqLabel}</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:15px;font-weight:700;color:var(--text);">${escapeHtml(s.name)}</div>
+      <div style="flex:1;min-width:0;${isIn?'opacity:.55;':''}">
+        <div style="font-size:15px;font-weight:700;color:var(--text);${isIn?'text-decoration:line-through;':''}">${escapeHtml(s.name)}${isIn?' <span style="font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">'+(STU_ST_LABEL[s.status]||'')+'</span>':''}</div>
         <div style="font-size:12px;color:var(--text2);">🪪 ${escapeHtml(s.id)}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;margin-right:4px;">
         <div style="font-size:13px;font-weight:700;color:${pct>=80?'var(--green-dark)':pct>=50?'#B45309':'var(--red)'};">${dc}/${hc}</div>
         <div style="font-size:11px;color:var(--text3);">${pct}%</div>
       </div>
+      <button onclick="openStatusMenu('${s.id}')" title="สถานะนักเรียน" style="padding:6px 9px;font-size:12px;font-weight:700;border-radius:8px;border:1.5px solid #E2E8F0;background:#F8FAFC;color:#64748B;cursor:pointer;flex-shrink:0;">⋮</button>
       <button onclick="openEditStuFromRoom('${s.id}')" style="padding:6px 10px;font-size:12px;font-weight:700;border-radius:8px;border:1.5px solid var(--blue);background:var(--blue-light);color:var(--blue-dark);cursor:pointer;white-space:nowrap;flex-shrink:0;">✏️</button>
       <button onclick="deleteStudentFromRoom('${s.id}')" style="padding:6px 10px;font-size:12px;font-weight:700;border-radius:8px;border:1.5px solid var(--red-light);background:var(--red-light);color:var(--red);cursor:pointer;white-space:nowrap;flex-shrink:0;">🗑️</button>
     </div>`;
@@ -6687,7 +6689,7 @@ function _sfCopy(){var cards=[].slice.call(document.querySelectorAll('#sf-list >
 
 
 var _stuStatusMap={'active':'✅ ปกติ','withdrawn':'⛔ ลาออก','transferred':'🔄 ย้ายออก','leave':'💤 ลาพัก'};
-async function updateStudentStatus(sid,ns){var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;s.status=ns;if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';try{await SB.from('students').update({status:ns}).eq('id',sid).eq('teacher_id',tid);toast('อัพเดต '+s.name+' ✅');}catch(e){toast('ไม่สำเร็จ','err');}}if(typeof _gsRender==='function')_gsRender();}
+async function updateStudentStatus(sid,ns){var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;s.status=ns;if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';try{await SB.from('students').update({status:ns}).eq('id',sid).eq('teacher_id',tid);toast('อัพเดต '+s.name+' ✅');}catch(e){toast('ไม่สำเร็จ','err');}}if(typeof _gsRender==='function')_gsRender();try{renderManage();var _rt=document.getElementById('room-stu-modal-title'),_rm=document.getElementById('room-stu-modal');if(_rt&&_rm&&_rm.style.display!=='none'){var _rn=_rt.textContent.replace('🏫 ','');document.getElementById('room-stu-modal-count').textContent=_roomCountTxt(_rn);filterRoomModal();}}catch(e){}}
 function openStatusMenu(sid){var ex=document.getElementById('_smov');if(ex)ex.remove();var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;var ov=document.createElement('div');ov.id='_smov';ov.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;';var box=document.createElement('div');box.style.cssText='background:#fff;border-radius:18px;padding:20px;min-width:240px;max-width:300px;width:100%;font-family:Sarabun,sans-serif;';var ti=document.createElement('div');ti.style.cssText='font-size:15px;font-weight:800;color:#0F172A;margin-bottom:12px;';ti.textContent='สถานะ: '+s.name;box.appendChild(ti);[['active','✅ ปกติ','#DCFCE7','#15803D'],['leave','💤 ลาพัก','#FEF3C7','#B45309'],['transferred','🔄 ย้ายออก','#DBEAFE','#1D4ED8'],['withdrawn','⛔ ลาออก','#FEE2E2','#DC2626']].forEach(function(opt){var btn=document.createElement('button');btn.style.cssText='width:100%;padding:10px 14px;margin-bottom:8px;border:'+(s.status===opt[0]?'2.5px solid '+opt[3]:'1.5px solid transparent')+';border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;background:'+opt[2]+';color:'+opt[3]+';text-align:left;';btn.textContent=opt[1];btn.onclick=function(){updateStudentStatus(sid,opt[0]);ov.remove();};box.appendChild(btn);});var cx=document.createElement('button');cx.style.cssText='width:100%;padding:10px;border:none;border-radius:10px;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;background:#F1F5F9;color:#64748B;font-weight:600;';cx.textContent='ยกเลิก';cx.onclick=function(){ov.remove();};box.appendChild(cx);ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)ov.remove();};document.body.appendChild(ov);}
 
 
