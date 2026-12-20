@@ -583,11 +583,20 @@ function stuCmp(a,b){
 }
 function stuNo(s){
   if(!s||(s.status&&s.status!=='active'))return '-';
-  var m=((DB.seqNums||{})[s.room]||{})[s.id];
-  if(m)return m;
   var act=(DB.students||[]).filter(function(x){return x.room===s.room&&(!x.status||x.status==='active');}).sort(stuCmp);
   for(var i=0;i<act.length;i++){if(act[i].id===s.id)return i+1;}
   return '-';
+}
+// จัดเลขที่ห้องใหม่: ใส่นักเรียน movedId ที่ตำแหน่ง wantPos คนที่เหลือเลื่อนลงไปเป็นเลขถัดไป (ไม่มีเลขว่าง/ซ้ำ)
+function _renumberRoom(room,movedId,wantPos){
+  if(!room)return;
+  if(!DB.seqNums)DB.seqNums={};
+  var m=DB.seqNums[room]=DB.seqNums[room]||{};
+  var act=(DB.students||[]).filter(function(x){return x.room===room&&(!x.status||x.status==='active');}).sort(stuCmp);
+  var moved=null;
+  if(movedId){for(var i=0;i<act.length;i++){if(act[i].id===movedId){moved=act.splice(i,1)[0];break;}}}
+  if(moved){var pos=Math.max(1,Math.min(parseInt(wantPos)||1,act.length+1));act.splice(pos-1,0,moved);}
+  act.forEach(function(x,i){m[x.id]=i+1;});
 }
 function subKey(sid, hwNum, room, term) {
   return sid + '_' + hwNum + '_' + (room || '') + '_t' + (term || 1);
@@ -2701,7 +2710,7 @@ function openEditStu(id){
     `<option value="" ${!s.room?'selected':''}>— ไม่มีห้อง —</option>`+
     allRooms.map(r=>`<option value="${r}" ${r===s.room?'selected':''}>${r}</option>`).join('');
   // เลขที่นักเรียน
-  const curSeq=(DB.seqNums[s.room]||{})[s.id]||'';
+  const curSeq=(function(){var n=stuNo(s);return n==='-'?'':n;})();
   const seqEl=document.getElementById('edit-stu-seq');
   if(seqEl)seqEl.value=curSeq;
   document.getElementById('edit-stu-modal').style.display='flex';
@@ -2718,16 +2727,19 @@ async function saveEditStu(){
   if(newId!==oldId&&DB.students.find(x=>x.id===newId)){toast('รหัสนี้มีอยู่แล้ว','warn');return;}
   try {
     await sbUpdateStudent(oldId,{id:newId,name:newName,room:newRoom});
-    // บันทึก seqNum
+    // บันทึก seqNum: จัดเลขที่ใหม่ ถ้าเลขชนกับคนอื่น คนเดิมเลื่อนเป็นเลขถัดไป
     {
       const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
       const seqKey='seq_nums_'+tid;
-      if(!DB.seqNums[newRoom])DB.seqNums[newRoom]={};
-      // ถ้าเปลี่ยนห้อง ลบเลขที่เดิมออกจากห้องเก่า
-      if(oldId!==newId||newRoom!==document.getElementById('edit-stu-old-id').dataset.room){
-        for(const rm in DB.seqNums){if(DB.seqNums[rm][oldId]){delete DB.seqNums[rm][oldId];}}
+      const _touched=[];
+      if(!DB.seqNums)DB.seqNums={};
+      for(const rm in DB.seqNums){if(DB.seqNums[rm][oldId]){delete DB.seqNums[rm][oldId];_touched.push(rm);}}
+      _touched.forEach(function(rm){if(rm!==newRoom)_renumberRoom(rm,null);});
+      if(newRoom){
+        const _me=DB.students.find(x=>x.id===newId);
+        const _cur=_me?stuNo(_me):'-';
+        _renumberRoom(newRoom,newId,seqVal>0?seqVal:(_cur==='-'?9999:_cur));
       }
-      if(seqVal>0)DB.seqNums[newRoom][newId]=seqVal;else delete DB.seqNums[newRoom][newId];
       try{await sbSaveSettings(seqKey,DB.seqNums);}catch(e){}
     }
     closeEditStu();
