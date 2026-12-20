@@ -778,6 +778,19 @@ renderDashboard();
   }
 }
 
+async function sbDeleteSubmission(sub){
+  const _t=sub.term||(DB.currentTerm||1);
+  if(USE_SUPABASE){
+    const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
+    const {error}=await SB.from('submissions').delete().eq('student_id',sub.sid).eq('hw_num',sub.hwNum).eq('room',sub.room||'').eq('teacher_id',tid).eq('term',_t);
+    if(error)throw error;
+    await reloadSubmissions();
+  } else {
+    delete DB.submissions[subKey(sub.sid,sub.hwNum,sub.room,_t)];saveDB();
+  }
+  renderDashboard();
+}
+
 async function sbUpdateScore(sid, hwNum, score, room, term) {
   if(USE_SUPABASE) {
     const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
@@ -6441,11 +6454,17 @@ function _gsMkUI(){
   var si=document.createElement('input');si.id='gs-search';si.placeholder='ค้นหา...';si.type='text';
   si.style.cssText='border:none;background:transparent;font-size:13px;width:100px;outline:none;font-family:Sarabun,sans-serif;';
   si.oninput=function(){_gsFilterRows(this.value);};sb.appendChild(si);
+  var sn=document.createElement('div');
+  sn.style.cssText='display:flex;align-items:center;gap:5px;border:1.5px solid #E2E8F0;border-radius:10px;padding:5px 10px;background:#F8FAFC;';
+  sn.innerHTML='<span style="color:#94A3B8;font-size:13px;">#</span>';
+  var sni=document.createElement('input');sni.id='gs-search-no';sni.placeholder='เลขที่';sni.type='text';sni.inputMode='numeric';
+  sni.style.cssText='border:none;background:transparent;font-size:13px;width:56px;outline:none;font-family:Sarabun,sans-serif;';
+  sni.oninput=function(){_gsFilterRows();};sn.appendChild(sni);
   var sv=document.createElement('button');sv.id='gs-sv-btn';sv.innerHTML='💾 บันทึก';
   sv.style.cssText='padding:9px 14px;background:#2563EB;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;flex-shrink:0;';
   sv.onclick=_gsSaveAll;
   var st=document.createElement('span');st.id='gs-status';st.style.cssText='font-size:11px;font-weight:600;';
-  hd.appendChild(cl);hd.appendChild(ti);hd.appendChild(dd);hd.appendChild(sb);hd.appendChild(st);hd.appendChild(sv);ov.appendChild(hd);
+  hd.appendChild(cl);hd.appendChild(ti);hd.appendChild(dd);hd.appendChild(sb);hd.appendChild(sn);hd.appendChild(st);hd.appendChild(sv);ov.appendChild(hd);
   var body=document.createElement('div');body.style.cssText='display:flex;flex:1;overflow:hidden;min-height:0;';
   var wp=document.createElement('div');wp.id='gs-wrap';
   wp.style.cssText='flex:1;overflow:auto;-webkit-overflow-scrolling:touch;';
@@ -6495,8 +6514,8 @@ function _gsRender(){
       var td=document.createElement('td');td.style.cssText='border-bottom:1px solid #E2E8F0;border-right:1px solid #E2E8F0;width:'+CW+'px;min-width:'+CW+'px;padding:1px;text-align:center;vertical-align:middle;background:'+(cur!==null?'#F0FDF4':'#fff')+';';
       var inp=document.createElement('input');inp.type='number';inp.min='0';inp.max=String(h.maxScore||100);inp.value=cur!==null?String(cur):'';inp.placeholder='-';
       inp.style.cssText='width:100%;height:42px;border:none;text-align:center;font-size:14px;font-weight:700;background:transparent;outline:none;font-family:Sarabun,sans-serif;color:'+(cur!==null?(Number(cur)>=(h.maxScore||100)*0.5?'#16A34A':'#F59E0B'):'#CBD5E1')+';';
-      inp.inputMode='decimal';inp.dataset.sid=s.id;inp.dataset.hwnum=h.num;inp.dataset.room=h.room||room;inp.dataset.max=h.maxScore||100;inp.dataset.htitle=h.title;inp.dataset.term=h.term||1;inp.setAttribute('enterkeyhint','next');inp.className='gs-score-inp';
-      inp.oninput=function(){var k=subKey(this.dataset.sid,this.dataset.hwnum,this.dataset.room,parseInt(this.dataset.term)||1);var v=this.value===''?null:parseFloat(this.value);_gsChanges[k]={sid:this.dataset.sid,hwNum:parseInt(this.dataset.hwnum),hwTitle:this.dataset.htitle,room:this.dataset.room,score:v,maxScore:parseInt(this.dataset.max),term:parseInt(this.dataset.term)||1};var max=parseInt(this.dataset.max);this.style.color=v!==null?(v>=max*0.5?'#16A34A':'#F59E0B'):'#CBD5E1';this.parentElement.style.background=v!==null?'#F0FDF4':'#fff';_gsUpdateTot(this.dataset.sid);_gsDirty();};
+      inp.inputMode='decimal';inp.dataset.sid=s.id;inp.dataset.hwnum=h.num;inp.dataset.room=h.room||room;inp.dataset.max=h.maxScore||100;inp.dataset.htitle=h.title;inp.dataset.term=h.term||1;inp.setAttribute('enterkeyhint','next');inp.className='gs-score-inp';if(cur!==null&&Number(cur)>(h.maxScore||100)){inp.style.color='#DC2626';td.style.background='#FEE2E2';inp.title='เกินคะแนนเต็ม — แก้ให้ไม่เกิน '+(h.maxScore||100);}
+      inp.oninput=function(){var k=subKey(this.dataset.sid,this.dataset.hwnum,this.dataset.room,parseInt(this.dataset.term)||1);var v=this.value===''?null:parseFloat(this.value);var _mx=parseInt(this.dataset.max);if(v!==null&&!isNaN(v)){if(v<0)v=0;if(v>_mx){v=_mx;this.value=String(v);toast('คะแนนเกินคะแนนเต็ม ('+_mx+') ปรับเป็น '+_mx+' ให้แล้ว','warn');}}if(v!==null&&isNaN(v))v=null;_gsChanges[k]={sid:this.dataset.sid,hwNum:parseInt(this.dataset.hwnum),hwTitle:this.dataset.htitle,room:this.dataset.room,score:v,maxScore:parseInt(this.dataset.max),term:parseInt(this.dataset.term)||1};var max=parseInt(this.dataset.max);this.style.color=v!==null?(v>=max*0.5?'#16A34A':'#F59E0B'):'#CBD5E1';this.parentElement.style.background=v!==null?'#F0FDF4':'#fff';_gsUpdateTot(this.dataset.sid);_gsDirty();};
       inp.onfocus=function(){this.style.color='#0F172A';this.parentElement.style.boxShadow='inset 0 0 0 2px #2563EB';};
       inp.onblur=function(){var v=this.value===''?null:parseFloat(this.value);var max=parseInt(this.dataset.max);this.style.color=v!==null?(v>=max*0.5?'#16A34A':'#F59E0B'):'#CBD5E1';this.parentElement.style.boxShadow='';};
       inp.onkeydown=function(e){if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();var all=[].slice.call(document.querySelectorAll('#gs-tbl .gs-score-inp'));var idx=all.indexOf(this);if(idx>=0&&idx<all.length-1)all[idx+1].focus();}};
@@ -6514,10 +6533,15 @@ function _gsRender(){
 }
 
 function _gsFilterRows(q){
-  var kw=(q||'').toLowerCase().trim();
-  var lr=[].slice.call(document.querySelectorAll('#gs-tbl tbody tr'));
-  var rr=[].slice.call(document.querySelectorAll('#gs-tbl tbody tr'));
-  lr.forEach(function(tr,i){var show=!kw||(tr.textContent||'').toLowerCase().includes(kw);tr.style.display=show?'':'none';if(rr[i])rr[i].style.display=show?'':'none';});
+  var si=document.getElementById('gs-search');var ni=document.getElementById('gs-search-no');
+  var kw=((q!==undefined?q:(si?si.value:''))||'').toLowerCase().trim();
+  var nos=((ni?ni.value:'')||'').split(/[\s,]+/).filter(Boolean);
+  [].slice.call(document.querySelectorAll('#gs-tbl tbody tr')).forEach(function(tr){
+    var numTxt=(tr.firstChild&&tr.firstChild.textContent||'').trim();
+    var okName=!kw||(tr.textContent||'').toLowerCase().includes(kw);
+    var okNo=!nos.length||nos.indexOf(numTxt)>=0;
+    tr.style.display=(okName&&okNo)?'':'none';
+  });
 }
 function _gsUpdateTot(sid){
   var room=_gsRoom;var hws=termHWs().filter(function(h){return !h.room||h.room===room;});
@@ -6525,10 +6549,6 @@ function _gsUpdateTot(sid){
   hws.forEach(function(h){
     var inp=document.querySelector('#gs-tbl input[data-sid="'+sid+'"][data-hwnum="'+h.num+'"]');
     if(inp&&inp.value!=='')total+=parseFloat(inp.value)||0;
-    else{
-      var sub=DB.submissions[subKey(sid,h.num,h.room,h.term||1)]||DB.submissions[subKey(sid,h.num,room)]||DB.submissions[subKey(sid,h.num,'')];
-      if(sub&&sub.score!==null&&sub.score!==undefined)total+=Number(sub.score);
-    }
   });
   var el=document.getElementById('gstot_'+sid);if(el)el.textContent=total+'/'+totalMax;
   var eg=document.getElementById('gsgrade_'+sid);
@@ -6547,12 +6567,15 @@ function _gsColFill(hwNum,defMax){
 }
 function _gsDirty(){clearTimeout(_gsST);var st=document.getElementById('gs-status');if(st){st.textContent='● ยังไม่บันทึก';st.style.color='#F59E0B';}_gsST=setTimeout(_gsSaveAll,3000);}
 async function _gsSaveAll(){
-  clearTimeout(_gsST);var items=Object.values(_gsChanges).filter(function(c){return c.score!==null&&!isNaN(c.score)&&c.score>=0;});
-  if(!items.length){var st=document.getElementById('gs-status');if(st)st.textContent='';return;}
+  clearTimeout(_gsST);var _all=Object.values(_gsChanges);
+  var items=_all.filter(function(c){return c.score!==null&&!isNaN(c.score)&&c.score>=0;}).map(function(c){c.score=Math.min(c.score,c.maxScore||100);return c;});
+  var dels=_all.filter(function(c){return c.score===null||isNaN(c.score);}).filter(function(c){return DB.submissions[subKey(c.sid,c.hwNum,c.room,c.term||1)];});
+  if(!items.length&&!dels.length){var st=document.getElementById('gs-status');if(st)st.textContent='';_gsChanges={};return;}
   var sv=document.getElementById('gs-sv-btn');if(sv)sv.disabled=true;
   var st=document.getElementById('gs-status');if(st){st.textContent='กำลังบันทึก...';st.style.color='#64748B';}
   var ok=0,fail=0;
   for(var i=0;i<items.length;i++){var c=items[i];try{await sbRecordSubmission({sid:c.sid,hwNum:c.hwNum,hwTitle:c.hwTitle,room:c.room,score:c.score,maxScore:c.maxScore,term:c.term||1});ok++;}catch(e){fail++;}}
+  for(var j=0;j<dels.length;j++){var d=dels[j];try{await sbDeleteSubmission(d);ok++;}catch(e){fail++;}}
   _gsChanges={};if(sv)sv.disabled=false;
   if(!fail){if(st){st.textContent='✅ บันทึก '+ok+' รายการ';st.style.color='#22C55E';setTimeout(function(){if(st)st.textContent='';},3000);}renderDashboard();}
   else{if(st){st.textContent='⚠️ สำเร็จ '+ok+' ล้มเหลว '+fail;st.style.color='#EF4444';}}
