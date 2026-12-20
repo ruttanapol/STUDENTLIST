@@ -1995,7 +1995,9 @@ async function loginStudent(){
     const {data:hwData}=await SB.from('homeworks').select('*').eq('teacher_id',tid).eq('room',stuData.room).order('num');
     let _notes={};
     try{const nr=await SB.from('settings').select('value').eq('key','hw_notes_'+tid).maybeSingle();_notes=(nr&&nr.data&&nr.data.value)||{};}catch(e){}
+    const _onl=await onlLoadForStudent(tid,stuData.room);
     const stuDB={
+      online:_onl,
       student:{id:stuData.id,name:stuData.name,room:stuData.room},
       homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:r.note||_notes[_hwNoteKey(r.room||'',r.term||1,r.num)]||''})),
       submissions:{}
@@ -2070,6 +2072,7 @@ function renderStudentView(s, stuDB){
       stuTermBar.innerHTML='';
     }
   }
+  onlRenderStudent(db.online);
   const curTerm=DB.currentTerm||1;
   const roomHWs=termHWs(db.homeworks).filter(h=>!h.room||h.room===s.room);
   const teacher = _currentStuTeacher;
@@ -2227,8 +2230,78 @@ async function refreshStudentView(){
     };
   });
   _currentStuDB.submissions = subs;
+  _currentStuDB.online = await onlLoadForStudent(tid,_currentStuDB.student.room);
 
   renderStudentView(_currentStuDB.student, _currentStuDB);
+}
+/* ===== ช่องทางเรียนออนไลน์ ===== */
+var _onl=[];
+function onlSafeUrl(u){
+  u=String(u||'').trim();if(!u)return '';
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u.replace(/^\/+/,'');
+  try{var x=new URL(u);if(x.protocol!=='https:'&&x.protocol!=='http:')return '';if(!x.hostname||x.hostname.indexOf('.')<0)return '';return x.href;}catch(e){return '';}
+}
+async function onlLoadForStudent(tid,room){
+  try{
+    var r=await SB.from('settings').select('value').eq('key','online_links_'+tid).maybeSingle();
+    var v=r&&r.data&&r.data.value;
+    if(!Array.isArray(v))return [];
+    return v.filter(function(x){return x&&onlSafeUrl(x.url)&&(!x.room||x.room===room);});
+  }catch(e){return [];}
+}
+function onlRenderStudent(list){
+  var box=document.getElementById('stu-online-box');if(!box)return;
+  list=(list||[]).filter(function(x){return onlSafeUrl(x.url);});
+  if(!list.length){box.innerHTML='';return;}
+  box.innerHTML='<div style="background:#fff;border:1.5px solid #BFDBFE;border-radius:16px;padding:12px;margin-bottom:12px;">'
+   +'<div style="font-size:14px;font-weight:800;color:#1D4ED8;margin-bottom:8px;">💻 เรียนออนไลน์</div>'
+   +list.map(function(x){
+      return '<a href="'+escapeHtml(onlSafeUrl(x.url))+'" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;margin-bottom:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#0EA5E9,#2563EB);color:#fff;">'
+       +'<div style="font-size:15px;font-weight:800;">▶ '+escapeHtml(x.title||'เข้าเรียนออนไลน์')+'</div>'
+       +(x.note?'<div style="font-size:12px;opacity:.92;margin-top:3px;white-space:pre-wrap;">'+escapeHtml(x.note)+'</div>':'')
+       +'</a>';
+   }).join('')+'</div>';
+}
+async function initOnlineTab(){
+  var sel=document.getElementById('onl-room');
+  if(sel){var rooms=(DB.rooms||[]).filter(Boolean);sel.innerHTML='<option value="">ทุกห้อง</option>'+rooms.map(function(r){return '<option value="'+escapeHtml(r)+'">'+escapeHtml(r)+'</option>';}).join('');}
+  try{
+    if(USE_SUPABASE&&CURRENT_TEACHER){var r=await SB.from('settings').select('value').eq('key','online_links_'+CURRENT_TEACHER.id).maybeSingle();_onl=(r&&r.data&&Array.isArray(r.data.value))?r.data.value:[];}
+  }catch(e){}
+  onlRenderList();
+}
+function onlRenderList(){
+  var el=document.getElementById('onl-list');if(!el)return;
+  if(!_onl.length){el.innerHTML='<div class="empty">ยังไม่มีช่องทางเรียนออนไลน์</div>';return;}
+  el.innerHTML=_onl.map(function(x,i){
+    return '<div class="card" style="padding:12px 14px;margin-bottom:8px;">'
+     +'<div style="font-size:15px;font-weight:800;">'+escapeHtml(x.title||'(ไม่มีชื่อ)')+'</div>'
+     +'<div style="font-size:12px;color:var(--blue);word-break:break-all;margin:2px 0;">'+escapeHtml(x.url)+'</div>'
+     +'<div style="font-size:12px;color:var(--text2);">👥 '+(x.room?'ห้อง '+escapeHtml(x.room):'ทุกห้อง')+(x.note?' · '+escapeHtml(x.note):'')+'</div>'
+     +'<div style="display:flex;gap:8px;margin-top:8px;">'
+     +'<a href="'+escapeHtml(onlSafeUrl(x.url))+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;padding:9px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;font-weight:700;font-size:13px;">เปิดทดสอบ</a>'
+     +'<button onclick="onlDelete('+i+')" style="padding:9px 14px;border-radius:10px;border:none;background:#FEE2E2;color:#B91C1C;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบ</button>'
+     +'</div></div>';
+  }).join('');
+}
+async function onlSave(){
+  var title=document.getElementById('onl-title').value.trim(),url=onlSafeUrl(document.getElementById('onl-url').value),room=document.getElementById('onl-room').value,note=document.getElementById('onl-note').value.trim();
+  if(!url){toast('ลิงก์ไม่ถูกต้อง (ต้องเป็นลิงก์เว็บ เช่น https://meet.google.com/...)','warn');return;}
+  if(!title)title='เข้าเรียนออนไลน์';
+  var btn=document.getElementById('onl-save-btn');if(btn){if(btn.disabled)return;btn.disabled=true;}
+  var next=_onl.concat([{id:'o'+Date.now().toString(36),title:title,url:url,room:room,note:note}]);
+  try{
+    await sbSaveSettings('online_links',next);_onl=next;
+    ['onl-title','onl-url','onl-note'].forEach(function(i){document.getElementById(i).value='';});
+    onlRenderList();toast('เพิ่มช่องทางเรียนออนไลน์แล้ว ✅');
+  }catch(e){toast('บันทึกไม่สำเร็จ: '+(e&&e.message||e),'err');}
+  if(btn)btn.disabled=false;
+}
+async function onlDelete(i){
+  var x=_onl[i];if(!x)return;
+  if(!confirm('ลบช่องทาง "'+(x.title||'')+'" ?\nนักเรียนจะไม่เห็นลิงก์นี้อีก'))return;
+  var next=_onl.filter(function(_,k){return k!==i;});
+  try{await sbSaveSettings('online_links',next);_onl=next;onlRenderList();toast('ลบแล้ว');}catch(e){toast('ลบไม่สำเร็จ: '+(e&&e.message||e),'err');}
 }
 function showAP(id,btn){
   // Feature flag gate
@@ -2236,7 +2309,7 @@ function showAP(id,btn){
     if(!checkFeatureGate('attendance','เช็คชื่อ')) return;
   }
   // sync sidebar nav items
-  ['scan','dash','manage','attend','calendar','grade','sgs'].forEach(function(p){
+  ['scan','dash','manage','attend','calendar','online','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
     if(sn) sn.classList.toggle('on', p===id);
   });
@@ -2254,6 +2327,7 @@ function showAP(id,btn){
   if(id==='manage') renderManage();
   if(id==='attend'){ openAttGrid(); }
   if(id==='calendar') initCalendarTab();
+  if(id==='online') initOnlineTab();
   if(id==='grade'){
     var _gel=document.getElementById('ap-grade-content');
     if(_gel) _gel.innerHTML=renderGradeTab();

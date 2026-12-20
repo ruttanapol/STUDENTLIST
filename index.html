@@ -847,6 +847,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       </svg>
       ปฏิทิน
     </div>
+    <div class="sidebar-nav-item" onclick="showAP('online',this)" id="snav-online">
+      <span style="font-size:17px;width:18px;text-align:center;">💻</span>
+      <span class="sidebar-nav-label">เรียนออนไลน์</span>
+    </div>
     <div class="sidebar-nav-item" onclick="openOnboarding()" id="snav-help" style="margin-top:6px;">
       <span style="font-size:17px;width:18px;text-align:center;">❓</span>
       <span class="sidebar-nav-label">คู่มือการใช้งาน</span>
@@ -1624,6 +1628,23 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 
 
   <!-- ===== CALENDAR PAGE ===== -->
+  <div id="ap-online" class="page">
+    <div class="card" style="padding:16px;margin-bottom:12px;">
+      <div style="font-size:17px;font-weight:800;margin-bottom:4px;">💻 ช่องทางการเรียนออนไลน์</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">วางลิงก์ห้องเรียน (Google Meet, Zoom, Classroom, Teams ฯลฯ) นักเรียนจะเห็นปุ่มเข้าเรียนที่หน้าของตัวเองทันที</div>
+      <label style="font-size:12px;font-weight:700;">ชื่อช่องทาง</label>
+      <input id="onl-title" maxlength="80" placeholder="เช่น ห้องเรียนออนไลน์ วิทยาศาสตร์ ม.1" style="width:100%;box-sizing:border-box;margin:4px 0 10px;">
+      <label style="font-size:12px;font-weight:700;">ลิงก์</label>
+      <input id="onl-url" inputmode="url" autocapitalize="off" placeholder="วางลิงก์ที่นี่ เช่น https://meet.google.com/..." style="width:100%;box-sizing:border-box;margin:4px 0 10px;">
+      <label style="font-size:12px;font-weight:700;">แสดงให้นักเรียนห้อง</label>
+      <select id="onl-room" style="width:100%;box-sizing:border-box;margin:4px 0 10px;"></select>
+      <label style="font-size:12px;font-weight:700;">หมายเหตุ (ไม่บังคับ)</label>
+      <input id="onl-note" maxlength="120" placeholder="เช่น เรียนทุกวันจันทร์ 9:00 น. / รหัสเข้าห้อง 1234" style="width:100%;box-sizing:border-box;margin:4px 0 12px;">
+      <button onclick="onlSave()" id="onl-save-btn" style="width:100%;padding:12px;font-size:15px;font-weight:700;border-radius:12px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#0EA5E9,#2563EB);color:#fff;">＋ เพิ่มช่องทางเรียนออนไลน์</button>
+    </div>
+    <div id="onl-list"></div>
+  </div>
+
   <div id="ap-calendar" class="page">
     <div class="cal-header">
       <button class="cal-nav-btn" onclick="calMove(-1)">‹</button>
@@ -1732,6 +1753,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       </svg>
       <div class="bnav-label">ปฏิทิน</div>
       <div class="bnav-dot" id="cal-bnav-dot" style="opacity:0"></div>
+    </button>
+    <button class="bnav-btn" onclick="showAP('online',this)" id="bnav-online">
+      <span style="font-size:22px;line-height:24px;">💻</span>
+      <div class="bnav-label">ออนไลน์</div>
+      <div class="bnav-dot"></div>
     </button>
     <button class="bnav-btn" onclick="showAP('grade',this)" id="bnav-grade">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1856,6 +1882,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <div class="toast-slot"><div id="toast-stu" class="tbar"></div></div>
   <div style="padding:16px 16px 80px;">
     <div id="stu-term-tab-bar" style="display:flex;gap:8px;margin-bottom:12px;"></div>
+    <div id="stu-online-box"></div>
     <div id="stu-content"></div>
   </div>
 </div>
