@@ -512,7 +512,8 @@ async function loadFromSupabase() {
   DB.hwNotes = (tid ? settingsMap['hw_notes_'+tid] : null) || {};
   DB.calcCfg = (tid ? settingsMap['hw_calc_'+tid+'_'+tid] : null) || settingsMap[tid?'hw_calc_'+tid:'hw_calc'] || {};
   DB.seqNums = settingsMap[seqNumsKey] || (tid ? settingsMap['seq_nums_'+tid+'_'+tid] : null) || {}; // {room: {sid: seqNum}}
-  setTimeout(function(){try{_syncHwNotesToColumn();}catch(e){}},1500); // นักเรียน (anon) อ่านหมายเหตุจากตาราง homeworks เท่านั้น
+  setTimeout(function(){try{_syncHwNotesToColumn();}catch(e){}},1500);
+  setTimeout(function(){try{refreshInboxBadge();}catch(e){}},2500); // นักเรียน (anon) อ่านหมายเหตุจากตาราง homeworks เท่านั้น
 }
 
 // ---- Realtime subscription ----
@@ -2073,6 +2074,7 @@ function renderStudentView(s, stuDB){
     }
   }
   onlRenderStudent(db.online);
+  stuHelpRender();
   const curTerm=DB.currentTerm||1;
   const roomHWs=termHWs(db.homeworks).filter(h=>!h.room||h.room===s.room);
   const teacher = _currentStuTeacher;
@@ -2234,6 +2236,131 @@ async function refreshStudentView(){
 
   renderStudentView(_currentStuDB.student, _currentStuDB);
 }
+/* ===== แจ้งครู (นักเรียน -> ครู) ===== */
+var _REQ_KINDS={score_missing:'ส่งงานแล้วแต่คะแนนไม่ขึ้น',score_wrong:'คะแนนไม่ถูกต้อง',late:'ขอส่งงานช้า / ส่งเพิ่ม',other:'เรื่องอื่น ๆ'};
+function _reqTime(t){try{return new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+function _reqStatusLabel(st){return st==='replied'?'<span style="color:#15803D;font-weight:800;">✅ ครูตอบแล้ว</span>':st==='closed'?'<span style="color:#64748B;font-weight:800;">ปิดเรื่องแล้ว</span>':'<span style="color:#D97706;font-weight:800;">⏳ รอครูตอบ</span>';}
+function stuHelpRender(){
+  var box=document.getElementById('stu-help-box');if(!box)return;
+  box.innerHTML='<button onclick="stuReqOpen()" style="width:100%;padding:12px;margin-bottom:12px;border-radius:14px;border:1.5px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-size:15px;font-weight:800;cursor:pointer;font-family:Sarabun,sans-serif;">📨 แจ้งครู <span id="stu-req-dot" style="display:none;background:#EF4444;color:#fff;font-size:11px;border-radius:20px;padding:1px 8px;margin-left:6px;">มีคำตอบ</span></button>';
+  stuReqLoad().then(function(list){
+    var seen=0;try{seen=parseInt(localStorage.getItem('tg_req_seen_'+_currentStuId))||0;}catch(e){}
+    var has=(list||[]).some(function(r){return r.status!=='new'&&r.reply&&new Date(r.replied_at||0).getTime()>seen;});
+    var d=document.getElementById('stu-req-dot');if(d)d.style.display=has?'inline-block':'none';
+  });
+}
+async function stuReqLoad(){
+  try{
+    if(!_currentStuId||!_currentStuTeacher)return [];
+    var r=await SB.rpc('get_my_requests',{p_teacher:_currentStuTeacher.id,p_student:_currentStuId});
+    if(r.error)return [];
+    return Array.isArray(r.data)?r.data:[];
+  }catch(e){return [];}
+}
+async function stuReqOpen(){
+  var ov=document.getElementById('stu-req-ov');
+  if(!ov){ov=document.createElement('div');ov.id='stu-req-ov';ov.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;font-family:Sarabun,sans-serif;';ov.onclick=function(e){if(e.target===ov)ov.style.display='none';};document.body.appendChild(ov);}
+  ov.style.display='flex';
+  var hws=[];try{hws=termHWs(_currentStuDB.homeworks||[]).slice().sort(function(a,b){return a.num-b.num;});}catch(e){}
+  ov.innerHTML='<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 24px;">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:17px;font-weight:800;">📨 แจ้งครู</div><button onclick="document.getElementById(\'stu-req-ov\').style.display=\'none\'" style="border:none;background:#F1F5F9;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer;">ปิด</button></div>'
+   +'<label style="font-size:13px;font-weight:700;">เรื่องที่แจ้ง</label>'
+   +'<select id="sr-kind" style="width:100%;box-sizing:border-box;margin:4px 0 10px;">'+Object.keys(_REQ_KINDS).map(function(k){return '<option value="'+k+'">'+_REQ_KINDS[k]+'</option>';}).join('')+'</select>'
+   +'<label style="font-size:13px;font-weight:700;">งานที่เกี่ยวข้อง (ถ้ามี)</label>'
+   +'<select id="sr-hw" style="width:100%;box-sizing:border-box;margin:4px 0 10px;"><option value="">— ไม่ระบุ —</option>'+hws.map(function(h){return '<option value="'+h.num+'">ครั้งที่ '+h.num+' · '+escapeHtml(h.title||'')+'</option>';}).join('')+'</select>'
+   +'<label style="font-size:13px;font-weight:700;">ข้อความถึงครู</label>'
+   +'<textarea id="sr-msg" rows="4" maxlength="300" placeholder="เล่ารายละเอียดสั้น ๆ เช่น ส่งงานเมื่อวันที่... แต่คะแนนยังไม่ขึ้น" style="width:100%;box-sizing:border-box;margin:4px 0 10px;"></textarea>'
+   +'<button id="sr-send" onclick="stuReqSend()" style="width:100%;padding:12px;font-size:15px;font-weight:800;border-radius:12px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#F97316,#EA580C);color:#fff;">ส่งถึงครู</button>'
+   +'<div style="font-size:14px;font-weight:800;margin:18px 0 8px;">ข้อความของฉัน</div><div id="sr-mine"><div style="color:#94A3B8;font-size:13px;">กำลังโหลด...</div></div></div>';
+  stuReqRenderMine();
+}
+async function stuReqRenderMine(){
+  var list=await stuReqLoad(),el=document.getElementById('sr-mine');if(!el)return;
+  if(!list.length){el.innerHTML='<div style="color:#94A3B8;font-size:13px;">ยังไม่เคยส่งข้อความ</div>';return;}
+  el.innerHTML=list.map(function(r){
+    return '<div style="border:1.5px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">'
+     +'<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;"><span style="font-weight:800;">'+escapeHtml(_REQ_KINDS[r.kind]||'เรื่องอื่น ๆ')+(r.hw_title?' · '+escapeHtml(r.hw_title):'')+'</span><span>'+_reqStatusLabel(r.status)+'</span></div>'
+     +'<div style="font-size:13px;margin-top:4px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(r.message||'')+'</div>'
+     +'<div style="font-size:11px;color:#94A3B8;margin-top:2px;">ส่งเมื่อ '+_reqTime(r.created_at)+'</div>'
+     +(r.reply?'<div style="margin-top:6px;background:#ECFDF5;border-radius:10px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;"><b>ครูตอบ:</b> '+escapeHtml(r.reply)+'<div style="font-size:11px;color:#64748B;margin-top:2px;">'+_reqTime(r.replied_at)+'</div></div>':'')
+     +'</div>';
+  }).join('');
+  try{var mx=0;list.forEach(function(r){if(r.replied_at)mx=Math.max(mx,new Date(r.replied_at).getTime());});localStorage.setItem('tg_req_seen_'+_currentStuId,String(mx));}catch(e){}
+  var d=document.getElementById('stu-req-dot');if(d)d.style.display='none';
+}
+async function stuReqSend(){
+  var msg=(document.getElementById('sr-msg').value||'').trim();
+  if(!msg){toast('กรุณาพิมพ์ข้อความถึงครู','warn');return;}
+  var kind=document.getElementById('sr-kind').value,hwSel=document.getElementById('sr-hw'),hwNum=hwSel.value?parseInt(hwSel.value):null;
+  var hw=hwNum!=null?(_currentStuDB.homeworks||[]).filter(function(h){return h.num===hwNum;})[0]:null;
+  var btn=document.getElementById('sr-send');if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='กำลังส่ง...';}
+  try{
+    var r=await SB.rpc('submit_student_request',{p_teacher:_currentStuTeacher.id,p_student:_currentStuId,p_kind:kind,p_hw_num:hwNum,p_hw_title:hw?String(hw.title||'').slice(0,100):null,p_message:msg});
+    if(r.error){var m=r.error.message||'';throw new Error(/too_many/.test(m)?'ส่งข้อความรอครูตอบครบ 5 เรื่องแล้ว กรุณารอครูตอบก่อน':m);}
+    document.getElementById('sr-msg').value='';
+    toast('ส่งถึงครูแล้ว ✅');
+    await stuReqRenderMine();
+  }catch(e){toast('ส่งไม่สำเร็จ: '+(e&&e.message||e),'err');}
+  if(btn){btn.disabled=false;btn.textContent='ส่งถึงครู';}
+}
+/* ----- ฝั่งครู: กล่องข้อความ ----- */
+var _inbox=[],_inboxFilter='new';
+async function refreshInboxBadge(){
+  if(!USE_SUPABASE||!CURRENT_TEACHER)return;
+  try{
+    var r=await SB.from('student_requests').select('id',{count:'exact',head:true}).eq('teacher_id',CURRENT_TEACHER.id).eq('status','new');
+    var n=r&&!r.error&&r.count?r.count:0;
+    ['inbox-badge','inbox-dash-badge'].forEach(function(i){var e=document.getElementById(i);if(e){e.textContent=n;e.style.display=n?'inline-block':'none';}});
+  }catch(e){}
+}
+async function initInboxTab(){
+  try{
+    var r=await SB.from('student_requests').select('*').eq('teacher_id',CURRENT_TEACHER.id).order('created_at',{ascending:false}).limit(200);
+    if(r.error)throw r.error;_inbox=r.data||[];
+  }catch(e){_inbox=[];var el=document.getElementById('inbox-list');if(el)el.innerHTML='<div class="empty">โหลดข้อความไม่สำเร็จ (ยังไม่ได้สร้างตารางข้อความ?)</div>';return;}
+  inboxRender();refreshInboxBadge();
+}
+function inboxSetFilter(f){_inboxFilter=f;inboxRender();}
+function inboxRender(){
+  var f=document.getElementById('inbox-filter');
+  var cnt=function(s){return _inbox.filter(function(r){return s==='all'||r.status===s;}).length;};
+  if(f)f.innerHTML=[['new','รอตอบ'],['replied','ตอบแล้ว'],['closed','ปิดแล้ว'],['all','ทั้งหมด']].map(function(t){var on=_inboxFilter===t[0];return '<button onclick="inboxSetFilter(\''+t[0]+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid '+(on?'#0D9488':'#CBD5E1')+';background:'+(on?'#0D9488':'#fff')+';color:'+(on?'#fff':'#334155')+';font-weight:700;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">'+t[1]+' ('+cnt(t[0])+')</button>';}).join('');
+  var el=document.getElementById('inbox-list');if(!el)return;
+  var list=_inbox.filter(function(r){return _inboxFilter==='all'||r.status===_inboxFilter;});
+  if(!list.length){el.innerHTML='<div class="empty">ไม่มีข้อความ</div>';return;}
+  el.innerHTML=list.map(function(r){
+    return '<div class="card" style="padding:12px 14px;margin-bottom:8px;">'
+     +'<div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:800;">'+escapeHtml(r.student_name||r.student_id)+' <span style="font-weight:500;font-size:12px;color:var(--text2);">· '+escapeHtml(r.room||'')+' · รหัส '+escapeHtml(r.student_id)+'</span></div><div style="font-size:12px;white-space:nowrap;">'+_reqStatusLabel(r.status)+'</div></div>'
+     +'<div style="font-size:12px;color:#C2410C;font-weight:700;margin-top:2px;">'+escapeHtml(_REQ_KINDS[r.kind]||'เรื่องอื่น ๆ')+(r.hw_title?' · ครั้งที่ '+r.hw_num+' '+escapeHtml(r.hw_title):'')+'</div>'
+     +'<div style="font-size:14px;margin-top:6px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(r.message||'')+'</div>'
+     +'<div style="font-size:11px;color:#94A3B8;margin-top:2px;">'+_reqTime(r.created_at)+'</div>'
+     +(r.reply?'<div style="margin-top:6px;background:#ECFDF5;border-radius:10px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;"><b>ตอบแล้ว:</b> '+escapeHtml(r.reply)+'</div>':'')
+     +(r.status==='closed'?'':'<textarea id="ir-'+r.id+'" rows="2" maxlength="300" placeholder="พิมพ์คำตอบถึงนักเรียน..." style="width:100%;box-sizing:border-box;margin-top:8px;">'+'</textarea>'
+       +'<div style="display:flex;gap:8px;margin-top:6px;"><button onclick="inboxReply(\''+r.id+'\')" style="flex:2;padding:9px;border-radius:10px;border:none;background:#0D9488;color:#fff;font-weight:800;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">ตอบกลับ</button>'
+       +'<button onclick="inboxClose(\''+r.id+'\')" style="flex:1;padding:9px;border-radius:10px;border:none;background:#F1F5F9;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">ปิดเรื่อง</button></div>')
+     +'<div style="text-align:right;margin-top:6px;"><button onclick="inboxDelete(\''+r.id+'\')" style="border:none;background:none;color:#B91C1C;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบ</button></div>'
+     +'</div>';
+  }).join('');
+}
+async function inboxReply(id){
+  var t=document.getElementById('ir-'+id),txt=t?t.value.trim():'';
+  if(!txt){toast('กรุณาพิมพ์คำตอบ','warn');return;}
+  var r=await SB.from('student_requests').update({reply:txt,status:'replied',replied_at:new Date().toISOString()}).eq('id',id).eq('teacher_id',CURRENT_TEACHER.id);
+  if(r.error){toast('ตอบไม่สำเร็จ: '+r.error.message,'err');return;}
+  toast('ส่งคำตอบแล้ว ✅');initInboxTab();
+}
+async function inboxClose(id){
+  var r=await SB.from('student_requests').update({status:'closed'}).eq('id',id).eq('teacher_id',CURRENT_TEACHER.id);
+  if(r.error){toast('ไม่สำเร็จ: '+r.error.message,'err');return;}
+  initInboxTab();
+}
+async function inboxDelete(id){
+  if(!confirm('ลบข้อความนี้ถาวร? นักเรียนจะไม่เห็นข้อความนี้อีก'))return;
+  var r=await SB.from('student_requests').delete().eq('id',id).eq('teacher_id',CURRENT_TEACHER.id);
+  if(r.error){toast('ลบไม่สำเร็จ: '+r.error.message,'err');return;}
+  initInboxTab();
+}
+
 /* ===== ช่องทางเรียนออนไลน์ ===== */
 var _onl=[];
 function onlSafeUrl(u){
@@ -2309,7 +2436,7 @@ function showAP(id,btn){
     if(!checkFeatureGate('attendance','เช็คชื่อ')) return;
   }
   // sync sidebar nav items
-  ['scan','dash','manage','attend','calendar','online','grade','sgs'].forEach(function(p){
+  ['scan','dash','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
     if(sn) sn.classList.toggle('on', p===id);
   });
@@ -2328,6 +2455,7 @@ function showAP(id,btn){
   if(id==='attend'){ openAttGrid(); }
   if(id==='calendar') initCalendarTab();
   if(id==='online') initOnlineTab();
+  if(id==='inbox') initInboxTab();
   if(id==='grade'){
     var _gel=document.getElementById('ap-grade-content');
     if(_gel) _gel.innerHTML=renderGradeTab();

@@ -851,6 +851,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <span style="font-size:17px;width:18px;text-align:center;">💻</span>
       <span class="sidebar-nav-label">เรียนออนไลน์</span>
     </div>
+    <div class="sidebar-nav-item" onclick="showAP('inbox',this)" id="snav-inbox">
+      <span style="font-size:17px;width:18px;text-align:center;">📨</span>
+      <span class="sidebar-nav-label">ข้อความจากนักเรียน</span>
+      <span id="inbox-badge" style="display:none;margin-left:auto;background:#EF4444;color:#fff;font-size:11px;font-weight:800;border-radius:20px;padding:1px 8px;">0</span>
+    </div>
     <div class="sidebar-nav-item" onclick="openOnboarding()" id="snav-help" style="margin-top:6px;">
       <span style="font-size:17px;width:18px;text-align:center;">❓</span>
       <span class="sidebar-nav-label">คู่มือการใช้งาน</span>
@@ -1038,6 +1043,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <button onclick="openMissingList()" id="missing-list-btn"
         style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#EF4444,#DC2626);color:#fff;box-shadow:0 4px 16px rgba(239,68,68,0.3);">
         📋 ใครยังไม่ส่งงาน (พิมพ์ใบแจ้ง)
+      </button>
+      <button onclick="showAP('inbox',document.getElementById('snav-inbox'))" id="inbox-dash-btn"
+        style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#14B8A6,#0D9488);color:#fff;box-shadow:0 4px 16px rgba(20,184,166,0.3);">
+        📨 ข้อความจากนักเรียน <span id="inbox-dash-badge" style="display:none;background:#fff;color:#0D9488;font-size:12px;font-weight:800;border-radius:20px;padding:1px 9px;margin-left:6px;">0</span>
       </button>
     </div>
     <!-- Status Bar -->
@@ -1628,6 +1637,15 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 
 
   <!-- ===== CALENDAR PAGE ===== -->
+  <div id="ap-inbox" class="page">
+    <div class="card" style="padding:14px 16px;margin-bottom:12px;">
+      <div style="font-size:17px;font-weight:800;">📨 ข้อความจากนักเรียน</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:2px;">นักเรียนกดปุ่ม "แจ้งครู" ที่หน้าของตัวเอง เช่น ส่งงานแล้วคะแนนไม่ขึ้น ตอบกลับตรงนี้ นักเรียนจะเห็นคำตอบที่หน้าของเขา</div>
+      <div style="display:flex;gap:6px;margin-top:10px;" id="inbox-filter"></div>
+    </div>
+    <div id="inbox-list"></div>
+  </div>
+
   <div id="ap-online" class="page">
     <div class="card" style="padding:16px;margin-bottom:12px;">
       <div style="font-size:17px;font-weight:800;margin-bottom:4px;">💻 ช่องทางการเรียนออนไลน์</div>
@@ -1882,6 +1900,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <div class="toast-slot"><div id="toast-stu" class="tbar"></div></div>
   <div style="padding:16px 16px 80px;">
     <div id="stu-term-tab-bar" style="display:flex;gap:8px;margin-bottom:12px;"></div>
+    <div id="stu-help-box"></div>
     <div id="stu-online-box"></div>
     <div id="stu-content"></div>
   </div>
