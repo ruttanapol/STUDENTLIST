@@ -576,10 +576,17 @@ function showRealtimeDot() {
 // รหัสนักเรียนอาจซ้ำกันข้ามห้อง (เช่นเลขที่ 1-40 ใช้ซ้ำทุกห้อง) และ "เลขที่งาน" ก็รีเซ็ตใหม่ทุกห้องเช่นกัน
 // ดังนั้น key ที่ใช้อ้างอิงการส่งงานของนักเรียนแต่ละคน ต้องรวม "ห้อง" เข้าไปด้วยเสมอ ไม่งั้นข้อมูลจะไปทับกันข้ามห้อง
 // เลขที่นักเรียน: นับเฉพาะคนที่ยังเรียนอยู่ในห้องเดียวกัน เรียงตามรหัส (คนลาออก/ย้าย/ลาพัก = '-')
+function stuCmp(a,b){
+  var sa=((DB.seqNums||{})[a.room]||{})[a.id]||999,sb=((DB.seqNums||{})[b.room]||{})[b.id]||999;
+  return (a.room||'').localeCompare(b.room||'')||(sa-sb)||String(a.id).localeCompare(String(b.id));
+}
 function stuNo(s){
   if(!s||(s.status&&s.status!=='active'))return '-';
-  var n=0;(DB.students||[]).forEach(function(x){if(x.room===s.room&&(!x.status||x.status==='active')&&String(x.id).localeCompare(String(s.id))<=0)n++;});
-  return n||'-';
+  var m=((DB.seqNums||{})[s.room]||{})[s.id];
+  if(m)return m;
+  var act=(DB.students||[]).filter(function(x){return x.room===s.room&&(!x.status||x.status==='active');}).sort(stuCmp);
+  for(var i=0;i<act.length;i++){if(act[i].id===s.id)return i+1;}
+  return '-';
 }
 function subKey(sid, hwNum, room, term) {
   return sid + '_' + hwNum + '_' + (room || '') + '_t' + (term || 1);
@@ -3226,7 +3233,7 @@ function toggleExportHW(btn,key){if(exportHWSel.has(key)){exportHWSel.delete(key
 function toggleAllHW(btn){const items=[...document.querySelectorAll('#export-hw-filter [data-hw]:not([data-hw="all"])')];const allSelected=exportHWSel.size===items.length;items.forEach(b=>{const key=b.dataset.hw;if(allSelected){exportHWSel.delete(key);b.classList.remove('checked');}else{exportHWSel.add(key);b.classList.add('checked');}});btn.classList.toggle('checked',!allSelected);updateExportScorePreview();}
 function exportSelectAll(sel){document.querySelectorAll('#export-room-grid .room-cb').forEach(btn=>{const room=btn.dataset.room;if(sel){exportRoomSel.add(room);btn.classList.add('checked');btn.querySelector('span').textContent='✓';}else{exportRoomSel.delete(room);btn.classList.remove('checked');btn.querySelector('span').textContent='';}});const subjSel=document.getElementById('export-subj-filter');_renderExportHWList(subjSel?subjSel.value:'');}
 function getStudentNum(student, room) {
-  const roomStudents = DB.students.filter(s => s.room === room).sort((a,b) => a.id.localeCompare(b.id));
+  const roomStudents = DB.students.filter(s => s.room === room).sort(stuCmp);
   return roomStudents.findIndex(s => s.id === student.id) + 1;
 }
 function buildExportData(){
@@ -3237,7 +3244,7 @@ function buildExportData(){
     // เลือกเฉพาะชิ้นงานของห้องนี้จริงๆ (กันเลขชิ้นงานชนกับห้องอื่น)
     const selectedHWs=termHWs().filter(h=>(h.room===room||!h.room)&&exportHWSel.has(h.room+'|'+h.num)).sort((a,b)=>a.num-b.num);
     const hwTotalMax=selectedHWs.reduce((s,h)=>s+(h.maxScore||100),0);
-    const students=DB.students.filter(s=>s.room===room).sort((a,b)=>a.id.localeCompare(b.id));
+    const students=DB.students.filter(s=>s.room===room).sort(stuCmp);
     const rows=students.map((s,idx)=>{
       const row={เลขที่:stuNo(s),เลขประจำตัว:s.id,'ชื่อ-นามสกุล':s.name,ห้อง:s.room};
       let totalScore=0,totalMax=0,doneCount=0;
@@ -6482,7 +6489,7 @@ function _gsRender(){
   var tbl=document.getElementById('gs-tbl');if(!tbl)return;
   var room=_gsRoom;
   var hws=termHWs().filter(function(h){return !h.room||h.room===room;}).sort(function(a,b){return a.num-b.num;});
-  var stus=DB.students.filter(function(s){return s.room===room;}).sort(function(a,b){return a.id.localeCompare(b.id);});
+  var stus=DB.students.filter(function(s){return s.room===room;}).sort(stuCmp);
   if(!stus.length||!hws.length){tbl.innerHTML='<tr><td colspan="20" style="padding:40px;text-align:center;color:#94A3B8;font-size:14px;">ไม่พบข้อมูล</td></tr>';return;}
   var totalMax=hws.reduce(function(s,h){return s+(h.maxScore||100);},0);
   var NW=34,NW2=160,CW=78;
@@ -7030,7 +7037,7 @@ function _sgsRenderTable(){
   var totalMax=_sgsCfg.sections.reduce(function(s,sec){return s+sec.max;},0);
   if(totalMax!==100){alert('คะแนนเต็มรวมต้องเท่ากับ 100 (ตอนนี้ '+totalMax+')');return;}
   var el=document.getElementById(_sgsTargetId||'sgs-content');if(!el){console.error('[SGS] el not found:',_sgsTargetId);return;}
-  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(function(a,b){return a.id.localeCompare(b.id);});
+  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
   console.log('[SGS] room='+_sgsRoom+' stus='+stus.length+' el='+( el?el.id:'null')+' targetId='+_sgsTargetId);
   if(!stus.length){
     el.innerHTML='<div style="text-align:center;padding:40px;"><div style="font-size:40px;margin-bottom:12px;">🔍</div><div style="font-size:14px;font-weight:700;color:#94A3B8;">ไม่พบนักเรียนในห้อง: '+_sgsRoom+'</div><div style="font-size:12px;color:#CBD5E1;margin-top:6px;">ห้องที่มีในระบบ: '+((DB&&DB.rooms)||[]).join(', ')+'</div><button onclick="openSGS()" style="margin-top:14px;padding:8px 16px;background:#EFF6FF;color:#2563EB;border:1.5px solid #BFDBFE;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">← กลับตั้งค่า</button></div>';
@@ -7162,7 +7169,7 @@ function _sgsAutoAll(){
 }
 
 function _sgsCopyTable(){
-  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(function(a,b){return a.id.localeCompare(b.id);});
+  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
   var header=['เลขที่','รหัส','ชื่อ-นามสกุล','คะแนนจริง'].concat(_sgsCfg.sections.map(function(s){return s.name+'('+s.max+')';})).concat(['รวมSGS','อ่าน-คิด-วิเคราะห์','สถานะ']);
   var rows=[header.join('\t')];
   stus.forEach(function(s,i){
@@ -7180,7 +7187,7 @@ function _sgsCopyTable(){
 
 
 function _sgsPrint(){
-  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(function(a,b){return a.id.localeCompare(b.id);});
+  var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
   var now=new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
   var secHeaders=_sgsCfg.sections.map(function(sec){return '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;font-size:11px;white-space:nowrap;">'+sec.name+'<br><span style="font-weight:400;font-size:10px;">เต็ม '+sec.max+'</span></th>';}).join('');
   var rows=stus.map(function(s,i){
