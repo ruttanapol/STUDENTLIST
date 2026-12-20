@@ -6590,7 +6590,7 @@ function openMissingList(){
   var ov=document.getElementById('um-ov');
   if(!ov){
     ov=document.createElement('div');ov.id='um-ov';
-    ov.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;';
+    ov.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;';
     ov.onclick=function(e){if(e.target===ov)ov.style.display='none';};
     ov.innerHTML='<div style="background:#fff;width:100%;max-width:560px;max-height:92vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden;">'
      +'<div style="padding:14px 16px;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;gap:8px;"><div style="flex:1;font-size:16px;font-weight:800;" id="um-title">📋 ใครยังไม่ส่งงาน</div><button onclick="document.getElementById(\'um-ov\').style.display=\'none\'" style="border:none;background:#F1F5F9;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer;">✕</button></div>'
@@ -6668,7 +6668,7 @@ function openOnboarding(){
   var ov=document.getElementById('onb-ov');
   if(!ov){
     ov=document.createElement('div');ov.id='onb-ov';
-    ov.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.style.cssText='position:fixed;inset:0;z-index:100200;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
     document.body.appendChild(ov);
   }
   ov.style.display='flex';_onbRender();
@@ -6726,7 +6726,7 @@ async function openAttGrid(){
   var ov=document.getElementById('ag-ov');
   if(!ov){
     ov=document.createElement('div');ov.id='ag-ov';
-    ov.style.cssText='position:fixed;inset:0;z-index:9000;background:#F1F5F9;display:flex;flex-direction:column;font-family:Sarabun,sans-serif;';
+    ov.style.cssText='position:fixed;inset:0;z-index:100000;background:#F1F5F9;display:flex;flex-direction:column;font-family:Sarabun,sans-serif;';
     document.body.appendChild(ov);
   }
   ov.style.display='flex';
@@ -6742,7 +6742,7 @@ function closeAttGrid(){var ov=document.getElementById('ag-ov');if(ov)ov.style.d
 async function _agLoadSubjects(){
   try{var r=await SB.from('settings').select('value').eq('key',_agFull('agrid_subjects')).maybeSingle();_ag.subjects=(r&&r.data&&r.data.value)||{};}catch(e){_ag.subjects={};}
 }
-async function _agSaveSubjects(){try{await sbSaveSettings('agrid_subjects',_ag.subjects);}catch(e){toast('บันทึกรายวิชาไม่สำเร็จ: '+e.message,'err');}}
+async function _agSaveSubjects(){await sbSaveSettings('agrid_subjects',_ag.subjects);}
 function _agPickSubject(){
   var list=_ag.subjects[_ag.room]||[];
   if(!list.length){_ag.sid='';return;}
@@ -6766,8 +6766,8 @@ function _agScheduleSave(){
     try{
       var key='agrid_t'+snap.term+'_'+_agRoomKey(snap.room)+'_'+snap.sid;
       await sbSaveSettings(key,snap.data);
-      var s2=document.getElementById('ag-status');if(s2){s2.textContent='✓ บันทึกแล้ว';s2.style.color='#16A34A';}
-    }catch(e){var s3=document.getElementById('ag-status');if(s3){s3.textContent='✕ บันทึกไม่สำเร็จ';s3.style.color='#DC2626';}toast('บันทึกไม่สำเร็จ: '+e.message,'err');}
+      _ag.saveTm=null;var s2=document.getElementById('ag-status');if(s2){s2.textContent='✓ บันทึกแล้ว';s2.style.color='#16A34A';}
+    }catch(e){_ag.saveTm=null;var s3=document.getElementById('ag-status');if(s3){s3.textContent='✕ บันทึกไม่สำเร็จ';s3.style.color='#DC2626';}toast('บันทึกไม่สำเร็จ: '+e.message,'err');}
   },500);
 }
 function _agFlushSave(){return new Promise(function(res){if(!_ag.saveTm){res();return;}var t=setInterval(function(){var s=document.getElementById('ag-status');if(!s||s.textContent.indexOf('กำลัง')<0){clearInterval(t);res();}},150);});}
@@ -6855,7 +6855,7 @@ function _agTableHTML(){
 /* ---------- modal ---------- */
 function _agModal(html){
   var m=document.getElementById('ag-modal');
-  if(!m){m=document.createElement('div');m.id='ag-modal';m.style.cssText='position:fixed;inset:0;z-index:9100;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Sarabun,sans-serif;';m.onclick=function(e){if(e.target===m)m.style.display='none';};document.body.appendChild(m);}
+  if(!m){m=document.createElement('div');m.id='ag-modal';m.style.cssText='position:fixed;inset:0;z-index:100100;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Sarabun,sans-serif;';m.onclick=function(e){if(e.target===m)m.style.display='none';};document.body.appendChild(m);}
   m.style.display='flex';m.innerHTML='<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:18px;max-height:90vh;overflow:auto;">'+html+'</div>';
 }
 function _agCloseModal(){var m=document.getElementById('ag-modal');if(m)m.style.display='none';}
@@ -6874,10 +6874,15 @@ function _agOpenSubjectModal(edit){
 async function _agSaveSubject(edit){
   var name=document.getElementById('ag-sn').value.trim(),code=document.getElementById('ag-sc').value.trim();
   if(!name){toast('กรุณากรอกชื่อรายวิชา','warn');return;}
-  var list=_ag.subjects[_ag.room]=_ag.subjects[_ag.room]||[];
-  if(edit){var c=list.filter(function(x){return x.id===_ag.sid;})[0];if(c){c.name=name;c.code=code;}}
-  else{var id='s'+Date.now().toString(36);list.push({id:id,name:name,code:code});await _agFlushSave();_ag.sid=id;_ag.data={cols:[],marks:{},nextId:1};}
-  await _agSaveSubjects();_agCloseModal();_agRender();
+  var btn=document.querySelector('#ag-modal button[onclick^="_agSaveSubject"]');if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='กำลังบันทึก...';}
+  try{
+    var list=_ag.subjects[_ag.room]=_ag.subjects[_ag.room]||[];
+    if(edit){var c=list.filter(function(x){return x.id===_ag.sid;})[0];if(c){c.name=name;c.code=code;}}
+    else{var id='s'+Date.now().toString(36);list.push({id:id,name:name,code:code});_ag.sid=id;_ag.data={cols:[],marks:{},nextId:1};}
+    await _agSaveSubjects();
+    toast(edit?'แก้ไขรายวิชาแล้ว ✅':'เพิ่มรายวิชาแล้ว ✅');
+  }catch(e){toast('เพิ่มรายวิชาไม่สำเร็จ: '+(e&&e.message||e),'err');}
+  _agCloseModal();_agRender();
 }
 async function _agDeleteSubject(){
   var list=_ag.subjects[_ag.room]||[],cur=list.filter(function(x){return x.id===_ag.sid;})[0];if(!cur)return;
