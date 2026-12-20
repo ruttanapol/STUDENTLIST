@@ -147,7 +147,14 @@ CREATE POLICY "settings_select_public_keys" ON settings FOR SELECT
   USING (key IN ('maintenance_mode','plans','admin_contacts','announcement'));
 -- คนที่ login แล้ว (ครู/ซุปเปอร์แอดมิน) อ่านคีย์อื่นๆที่เหลือได้ (anthropic_key, payment_info ฯลฯ)
 CREATE POLICY "settings_select_authenticated" ON settings FOR SELECT
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    is_super_admin(auth.uid())
+    OR (
+      auth.uid() IS NOT NULL
+      AND key NOT IN ('anthropic_key','superadmin_pw')
+      AND (right(key,37) = '_' || auth.uid()::text OR key !~ '_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+    )
+  );
 -- เขียนได้เฉพาะ Super Admin (คีย์ส่วนกลาง) หรือครูเจ้าของคีย์ที่ลงท้ายด้วย uid ตัวเอง เช่น rooms_&lt;uid&gt;
 CREATE POLICY "settings_write_scoped" ON settings FOR ALL
   USING (is_super_admin(auth.uid()) OR (auth.uid() IS NOT NULL AND right(key,37) = '_' || auth.uid()::text))
@@ -704,15 +711,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <!-- ─── SECTION: API Key ─── -->
       <div id="sa-sec-api" class="sa-section" style="display:none;">
         <div class="card" style="border-color:#C4B5FD;background:linear-gradient(135deg,#FAF5FF,#EDE9FE);">
-          <div class="card-title" style="color:var(--purple);">🤖 Anthropic API Key (สำหรับ AI สรุปรายงาน)</div>
-          <div style="font-size:13px;color:var(--text2);margin-bottom:10px;line-height:1.6;">ใช้สำหรับฟีเจอร์ AI สรุปรายงานห้องเรียน (Premium)<br>รับได้ที่ <a href="https://console.anthropic.com" target="_blank" style="color:var(--purple);font-weight:700;">console.anthropic.com</a></div>
-          <label class="lbl">Anthropic API Key</label>
-          <div style="position:relative;">
-            <input type="password" id="sa-anthropic-key" placeholder="sk-ant-..." style="padding-right:80px;font-family:monospace;font-size:13px;">
-            <button onclick="toggleApiKeyVisibility()" id="api-key-toggle" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:4px 10px;font-size:11px;font-weight:700;border-radius:8px;border:1.5px solid var(--border);background:#fff;cursor:pointer;color:var(--text2);">แสดง</button>
-          </div>
-          <div id="sa-api-key-status" style="font-size:12px;margin-top:6px;min-height:16px;color:var(--text3);">ยังไม่ได้ตั้งค่า</div>
-          <button onclick="saveAnthropicKey()" style="width:100%;padding:12px;font-size:15px;font-weight:700;border-radius:12px;border:none;background:linear-gradient(135deg,#7C3AED,#4F8EF7);color:#fff;cursor:pointer;margin-top:10px;font-family:Sarabun,sans-serif;">💾 บันทึก API Key</button>
+          <div class="card-title" style="color:var(--purple);">🤖 AI (สรุปรายงาน / ตรวจสลิป)</div>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:10px;line-height:1.7;">เพื่อความปลอดภัย <b>API Key ไม่ถูกเก็บในหน้าเว็บหรือตาราง settings อีกต่อไป</b> — เก็บเป็น Secret ใน Supabase และเรียกผ่าน Edge Function ชื่อ <code>ai-proxy</code><br>
+          วิธีตั้งค่า (ทำครั้งเดียว): Supabase → Edge Functions → Secrets → เพิ่ม <code>ANTHROPIC_API_KEY</code> = คีย์ของคุณ (รับที่ <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>) แล้ว Deploy ฟังก์ชัน <code>ai-proxy</code> ตามไฟล์ <code>supabase/functions/ai-proxy/index.ts</code></div>
+          <div id="sa-api-key-status" style="font-size:12px;margin-top:6px;min-height:16px;color:var(--text3);">ยังไม่ได้ทดสอบ</div>
+          <button onclick="testAIProxy()" style="width:100%;padding:12px;font-size:15px;font-weight:700;border-radius:12px;border:none;background:linear-gradient(135deg,#7C3AED,#4F8EF7);color:#fff;cursor:pointer;margin-top:10px;font-family:Sarabun,sans-serif;">🔌 ทดสอบการเชื่อมต่อ AI</button>
         </div>
       </div>
 
@@ -843,6 +846,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         <circle cx="16" cy="15" r="1" fill="currentColor"/>
       </svg>
       ปฏิทิน
+    </div>
+    <div class="sidebar-nav-item" onclick="openOnboarding()" id="snav-help" style="margin-top:6px;">
+      <span style="font-size:17px;width:18px;text-align:center;">❓</span>
+      <span class="sidebar-nav-label">คู่มือการใช้งาน</span>
     </div>
     <div class="sidebar-section" style="margin-top:8px;">วิเคราะห์</div>
     <div class="sidebar-nav-item" onclick="showAP('grade',this)" id="snav-grade">
@@ -1022,6 +1029,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#F59E0B,#D97706);color:#fff;box-shadow:0 4px 16px rgba(245,158,11,0.3);display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M7 12h10M11 18h2"/></svg>
         🔍 คัดกรองนักเรียนตามคะแนน
+      </button>
+      <button onclick="openMissingList()" id="missing-list-btn"
+        style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#EF4444,#DC2626);color:#fff;box-shadow:0 4px 16px rgba(239,68,68,0.3);margin-top:10px;">
+        📋 ใครยังไม่ส่งงาน (พิมพ์ใบแจ้ง)
       </button>
     <!-- Status Bar -->
       <div id="student-status-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
@@ -1449,6 +1460,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <button onclick="exportBackupData()" style="width:100%;padding:15px;font-size:15px;font-family:Sarabun,sans-serif;border-radius:12px;border:none;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E40AF;cursor:pointer;font-weight:700;margin-bottom:10px;text-align:left;">
         ⬇️ ดาวน์โหลดไฟล์สำรองข้อมูล<br><span style="font-size:12px;font-weight:400;opacity:0.8;">บันทึกเป็นไฟล์ .json ไว้ในเครื่อง</span>
       </button>
+      <div style="margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#F8FAFC;border:1px solid var(--border);">
+        <div style="font-size:13px;font-weight:700;color:var(--text);">🛡️ สำรองอัตโนมัติ (วันละครั้ง เก็บ 3 ชุดล่าสุด)</div>
+        <div id="auto-backup-list" style="margin-top:4px;"></div>
+        <button onclick="autoBackupIfDue(true).then(function(){toast('สำรองตอนนี้แล้ว ✅')})" style="margin-top:8px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">💾 สำรองเดี๋ยวนี้</button>
+      </div>
       <label style="display:block;width:100%;padding:15px;font-size:15px;font-family:Sarabun,sans-serif;border-radius:12px;border:1.5px dashed #93C5FD;background:#EFF6FF;color:#1E40AF;cursor:pointer;font-weight:700;text-align:left;box-sizing:border-box;">
         ⬆️ กู้คืนจากไฟล์สำรอง<br><span style="font-size:12px;font-weight:400;opacity:0.8;">เลือกไฟล์ .json ที่ดาวน์โหลดไว้ — ⚠️ จะแทนที่ข้อมูลปัจจุบันทั้งหมด</span>
         <input type="file" accept=".json,application/json" onchange="restoreBackupFile(event)" style="display:none;">
@@ -1627,7 +1643,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     <div class="cal-event-list" id="cal-event-list">
       <div style="text-align:center;color:var(--text3);font-size:13px;padding:20px">เลือกวันเพื่อดูกิจกรรม</div>
     </div>
-    <button class="cal-add-fab" id="cal-add-fab" onclick="openCalendarEventModal(null,null)">＋</button>
+    <button class="cal-add-fab" id="cal-add-fab" onclick="openCalendarEventModal(_calSelectedDate||null,null)">＋</button>
   </div>
 
   <!-- ===== CALENDAR EVENT MODAL ===== -->
