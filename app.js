@@ -512,6 +512,7 @@ async function loadFromSupabase() {
   DB.hwNotes = (tid ? settingsMap['hw_notes_'+tid] : null) || {};
   DB.calcCfg = (tid ? settingsMap['hw_calc_'+tid+'_'+tid] : null) || settingsMap[tid?'hw_calc_'+tid:'hw_calc'] || {};
   DB.seqNums = settingsMap[seqNumsKey] || (tid ? settingsMap['seq_nums_'+tid+'_'+tid] : null) || {}; // {room: {sid: seqNum}}
+  setTimeout(function(){try{_syncHwNotesToColumn();}catch(e){}},1500); // นักเรียน (anon) อ่านหมายเหตุจากตาราง homeworks เท่านั้น
 }
 
 // ---- Realtime subscription ----
@@ -3474,12 +3475,25 @@ function _ensureHWNoteField(){
   const host=anchor.closest('.fg,.form-group,.field')||anchor.parentElement;
   host.parentNode.insertBefore(box,host.nextSibling);
 }
+// หน้านักเรียนอ่าน settings ไม่ได้ (RLS) จึงสำเนาหมายเหตุไปไว้ที่ homeworks.note ซึ่งนักเรียนอ่านได้
+async function _syncHwNotesToColumn(){
+  if(!USE_SUPABASE||!CURRENT_TEACHER||!DB.hwNotes)return;
+  var tid=CURRENT_TEACHER.id;
+  for(var i=0;i<DB.homeworks.length;i++){
+    var h=DB.homeworks[i],n=DB.hwNotes[_hwNoteKey(h.room||'',h.term||1,h.num)];
+    if(n&&!h.note){
+      var r=await SB.from('homeworks').update({note:n}).eq('teacher_id',tid).eq('num',h.num).eq('room',h.room||'').eq('term',h.term||1);
+      if(!r.error)h.note=n;else break;
+    }
+  }
+}
 async function _hwSaveNote(room,term,num,note,oldNum){
   DB.hwNotes=DB.hwNotes||{};
   if(oldNum!==undefined&&oldNum!==num)delete DB.hwNotes[_hwNoteKey(room,term,oldNum)];
   const k=_hwNoteKey(room,term,num);
   if(note)DB.hwNotes[k]=note;else delete DB.hwNotes[k];
   try{await sbSaveSettings('hw_notes',DB.hwNotes);}catch(e){toast('บันทึกหมายเหตุไม่สำเร็จ: '+e.message,'warn');}
+  try{if(USE_SUPABASE&&CURRENT_TEACHER){await SB.from('homeworks').update({note:note||null}).eq('teacher_id',CURRENT_TEACHER.id).eq('num',num).eq('room',room||'').eq('term',term||1);var hh=DB.homeworks.find(function(x){return x.num===num&&(x.room||'')===(room||'')&&(x.term||1)===(term||1);});if(hh)hh.note=note||'';}}catch(e){}
 }
 function resetHWForm(){
   const _nt=document.getElementById('n-hwnote');if(_nt)_nt.value='';
