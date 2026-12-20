@@ -6494,10 +6494,11 @@ function _gsRender(){
   thr.appendChild(tht);thr.appendChild(thg);thead.appendChild(thr);
   var tbody=document.createElement('tbody');
   var stMap={'withdrawn':'⛔','transferred':'🔄','leave':'💤'};
+  var _runNo=0;
   stus.forEach(function(s,i){
     var tr=document.createElement('tr');tr.dataset.sid=s.id;
     var isIn=s.status&&s.status!=='active';
-    var tdN=document.createElement('td');tdN.style.cssText='position:sticky;left:0;z-index:2;background:#F8FAFC;border-bottom:1px solid #E2E8F0;border-right:1px solid #E2E8F0;width:'+NW+'px;min-width:'+NW+'px;text-align:center;font-size:11px;color:#94A3B8;padding:6px 2px;vertical-align:middle;';tdN.textContent=i+1;
+    var tdN=document.createElement('td');tdN.style.cssText='position:sticky;left:0;z-index:2;background:#F8FAFC;border-bottom:1px solid #E2E8F0;border-right:1px solid #E2E8F0;width:'+NW+'px;min-width:'+NW+'px;text-align:center;font-size:11px;color:#94A3B8;padding:6px 2px;vertical-align:middle;';if(isIn){tdN.textContent='-';}else{_runNo++;tdN.textContent=_runNo;}
     var tdNm=document.createElement('td');tdNm.style.cssText='position:sticky;left:'+NW+'px;z-index:2;background:'+(isIn?'#FAFAFA':'#fff')+';border-bottom:1px solid #E2E8F0;border-right:2px solid #BFDBFE;width:'+NW2+'px;min-width:'+NW2+'px;padding:4px 8px;vertical-align:middle;'+(isIn?'opacity:.6;':'');
     var stBtn=document.createElement('button');stBtn.innerHTML='⋮';stBtn.title='สถานะ';stBtn.style.cssText='border:none;background:none;cursor:pointer;font-size:13px;color:#94A3B8;float:right;padding:0 2px;';var _sid=s.id;stBtn.onclick=function(){openStatusMenu(_sid);};
     var nm=document.createElement('div');nm.style.cssText='font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:'+(isIn?'#94A3B8':'#0F172A')+';'+(isIn?'text-decoration:line-through;':'');nm.textContent=s.name;
