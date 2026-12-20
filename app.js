@@ -6979,12 +6979,12 @@ function _agHeadInfo(){
 function _agExportPDF(){
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   var I=_agHeadInfo(),cols=d.cols,stus=_agStudents();
-  var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:6mm;';
+  var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:7mm;min-width:7mm;max-width:7mm;';
   var grp=function(arr,keyf){var o=[];arr.forEach(function(c){var k=keyf(c);if(o.length&&o[o.length-1].k===k)o[o.length-1].n++;else o.push({k:k,n:1});});return o;};
   var mo=grp(cols,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
   var wk=grp(cols,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
-  var dy=cols.map(function(c){return '<th style="'+b+(_agN(c)>1?'width:11mm;':cw)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  var hr=cols.map(function(c,i){return '<th style="'+b+(_agN(c)>1?'width:11mm;padding:0;':cw)+'">'+_agHrCell(i,'7mm','8pt')+'</th>';}).join('');
+  var dy=cols.map(function(c){return '<th style="'+b+cw+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
+  var hr=cols.map(function(c,i){return '<th style="'+b+cw+'padding:0;">'+_agHrCell(i,'7mm','7pt')+'</th>';}).join('');
   var rows=stus.map(function(s){
     var t=_agTotals(s.id);
     return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
@@ -7021,7 +7021,7 @@ function _agExportExcel(){
   stus.forEach(function(s){var t=_agTotals(s.id);
     aoa.push([stuNo(s)||'',s.id,s.name,''].concat(cols.map(function(c){return _AG_SYM[_agMark(s.id,c.id)];})).concat([t.p,t.l,t.s,t.k,t.x,_agHours()?Math.round(((t.p+t.l)/_agHours())*1000)/10:'']));});
   var ws=XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols']=[{wch:6},{wch:12},{wch:30},{wch:10}].concat(cols.map(function(c){return {wch:_agN(c)>1?7:4};})).concat([{wch:5},{wch:5},{wch:5},{wch:5},{wch:5},{wch:8}]);
+  ws['!cols']=[{wch:6},{wch:12},{wch:30},{wch:10}].concat(cols.map(function(){return {wch:5};})).concat([{wch:5},{wch:5},{wch:5},{wch:5},{wch:5},{wch:8}]);
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:4+nc+5}},{s:{r:1,c:0},e:{r:1,c:4+nc+5}}];
   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'เช็คชื่อ');
   var safe=function(x){return String(x).replace(/[\\\/:*?"<>|]/g,'-');};
