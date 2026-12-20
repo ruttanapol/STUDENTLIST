@@ -509,6 +509,7 @@ async function loadFromSupabase() {
   // โหลด seqNums (เลขที่นักเรียนในห้อง)
   const seqNumsKey = tid ? 'seq_nums_'+tid : 'seq_nums';
   // รองรับคีย์เก่าที่เคยบันทึกซ้อน tid (seq_nums_<tid>_<tid>) จากบัคเดิม
+  DB.hwNotes = (tid ? settingsMap['hw_notes_'+tid] : null) || {};
   DB.calcCfg = (tid ? settingsMap['hw_calc_'+tid+'_'+tid] : null) || settingsMap[tid?'hw_calc_'+tid:'hw_calc'] || {};
   DB.seqNums = settingsMap[seqNumsKey] || (tid ? settingsMap['seq_nums_'+tid+'_'+tid] : null) || {}; // {room: {sid: seqNum}}
 }
@@ -1979,9 +1980,11 @@ async function loginStudent(){
     // โหลด submissions ของนักเรียนคนนี้จากครูคนนี้
     const {data:subData}=await SB.from('submissions').select('*').eq('student_id',sid).eq('teacher_id',tid);
     const {data:hwData}=await SB.from('homeworks').select('*').eq('teacher_id',tid).eq('room',stuData.room).order('num');
+    let _notes={};
+    try{const nr=await SB.from('settings').select('value').eq('key','hw_notes_'+tid).maybeSingle();_notes=(nr&&nr.data&&nr.data.value)||{};}catch(e){}
     const stuDB={
       student:{id:stuData.id,name:stuData.name,room:stuData.room},
-      homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1})),
+      homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:_notes[_hwNoteKey(r.room||'',r.term||1,r.num)]||''})),
       submissions:{}
     };
     (subData||[]).forEach(r=>{
@@ -2159,6 +2162,7 @@ function renderStudentView(s, stuDB){
       html += `<div class="my-hw-row" style="flex-wrap:wrap;gap:8px;">
         <div style="flex:1;min-width:0;">
           <div style="font-size:15px;font-weight:700;color:var(--text);">ชิ้นที่ ${h.num}: ${escapeHtml(h.title)}</div>
+          ${h.note?`<div style="font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:5px 9px;margin-top:5px;white-space:pre-wrap;word-break:break-word;">📝 ${escapeHtml(h.note)}</div>`:''}
           ${h.deadline?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">กำหนดส่ง: ${new Date(h.deadline).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}</div>`:''}
           ${h.fileUrl?`<a href="${h.fileUrl}" target="_blank" download="${h.fileName||'homework'}" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:5px 12px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;border-radius:20px;font-size:12px;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(79,142,247,0.3);">⬇️ ดาวน์โหลดไฟล์งาน</a>`:''}
         </div>
@@ -2190,11 +2194,13 @@ async function refreshStudentView(){
     SB.from('submissions').select('*').eq('student_id', _currentStuId).eq('teacher_id', tid),
     SB.from('homeworks').select('*').eq('teacher_id',tid).eq('room',_currentStuDB.student.room).order('num')
   ]);
+  let _nts={};
+  try{const nr=await SB.from('settings').select('value').eq('key','hw_notes_'+tid).maybeSingle();_nts=(nr&&nr.data&&nr.data.value)||{};}catch(e){}
 
   // อัพเดต homeworks
   _currentStuDB.homeworks = (hwRes.data||[]).map(r=>({
     num:r.num, title:r.title, subject:r.subject||'', maxScore:r.max_score||100,
-    deadline:r.deadline||'', fileUrl:r.file_url||'', fileName:r.file_name||'', room:r.room||''
+    deadline:r.deadline||'', fileUrl:r.file_url||'', fileName:r.file_name||'', room:r.room||'', term:r.term||1, note:_nts[_hwNoteKey(r.room||'',r.term||1,r.num)]||''
   }));
 
   // อัพเดต submissions
@@ -3387,7 +3393,8 @@ async function saveHW(){
 
 function _hwFind(pred){const t=DB.currentTerm||1;return DB.homeworks.find(h=>(h.term||1)===t&&pred(h));}
 var _hwEditing=null; // {num,room} ที่กำลังแก้ไข
-function updateHWFormBanner(){
+function updateHWFormBanner(){_ensureHWNoteField();return _updateHWFormBanner0.apply(this,arguments);}
+function _updateHWFormBanner0(){
   const numEl=document.getElementById('n-hwnum');if(!numEl)return;
   const row=numEl.parentElement&&numEl.parentElement.parentElement;if(!row)return;
   let b=document.getElementById('hw-edit-banner');
@@ -3401,7 +3408,27 @@ function updateHWFormBanner(){
     b.innerHTML='<span>📌 เพิ่มงานใหม่ลง '+termTxt+'</span>';
   }
 }
+function _hwNoteKey(room,term,num){return (room||'')+'|'+(term||1)+'|'+num;}
+function _ensureHWNoteField(){
+  if(document.getElementById('n-hwnote'))return;
+  const anchor=document.getElementById('n-hwdeadline')||document.getElementById('n-hwtitle');
+  if(!anchor)return;
+  const box=document.createElement('div');
+  box.style.cssText='margin-top:10px;';
+  box.innerHTML='<label style="font-size:12px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px;">📝 หมายเหตุ (แสดงในหน้านักเรียน)</label>'
+    +'<textarea id="n-hwnote" rows="2" maxlength="300" placeholder="เช่น ส่งเป็นไฟล์ PDF / ทำในสมุด / นำมาส่งคาบหน้า" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #E2E8F0;border-radius:10px;font-size:14px;font-family:Sarabun,sans-serif;resize:vertical;"></textarea>';
+  const host=anchor.closest('.fg,.form-group,.field')||anchor.parentElement;
+  host.parentNode.insertBefore(box,host.nextSibling);
+}
+async function _hwSaveNote(room,term,num,note,oldNum){
+  DB.hwNotes=DB.hwNotes||{};
+  if(oldNum!==undefined&&oldNum!==num)delete DB.hwNotes[_hwNoteKey(room,term,oldNum)];
+  const k=_hwNoteKey(room,term,num);
+  if(note)DB.hwNotes[k]=note;else delete DB.hwNotes[k];
+  try{await sbSaveSettings('hw_notes',DB.hwNotes);}catch(e){toast('บันทึกหมายเหตุไม่สำเร็จ: '+e.message,'warn');}
+}
 function resetHWForm(){
+  const _nt=document.getElementById('n-hwnote');if(_nt)_nt.value='';
   ['n-hwnum','n-hwtitle','n-hwmaxscore','n-hwdeadline'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   const fi=document.getElementById('hw-file-input');if(fi)fi.value='';
   const fl=document.getElementById('hw-file-label');if(fl)fl.textContent='📂 คลิกเพื่อเลือกไฟล์ (PDF, Word, Excel, รูปภาพ)';
@@ -3419,6 +3446,8 @@ function openEditHW(num){
   const subj=document.getElementById('n-hwsubj');
   if(subj)subj.value=h.subject||'';
   if(document.getElementById('n-hwdeadline'))document.getElementById('n-hwdeadline').value=h.deadline||'';
+  _ensureHWNoteField();
+  const _nf=document.getElementById('n-hwnote');if(_nf)_nf.value=(DB.hwNotes||{})[_hwNoteKey(h.room||_hwRoom,h.term||DB.currentTerm||1,h.num)]||'';
   switchManageTab('homework',document.querySelectorAll('.mtab')[3]);
   updateHWFormBanner();
   const _t=document.getElementById('n-hwtitle');
@@ -4891,6 +4920,7 @@ async function saveHWWithFile() {
   try {
     if(renaming) await sbRenameHomework(editing.num, num, room, DB.currentTerm||1, title);
     await sbAddHomework({num, title, subject, maxScore, deadline, fileUrl, fileName, room});
+    await _hwSaveNote(room,DB.currentTerm||1,num,(document.getElementById('n-hwnote')?.value||'').trim(),editing?editing.num:num);
     updateHWFilePreview(num);
     resetHWForm();
     setTimeout(() => actionPopupDone('บันทึกงานแล้ว ✅','ครั้งที่ '+num+': '+title,'add'), 100);
