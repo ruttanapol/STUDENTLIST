@@ -2251,7 +2251,7 @@ function showAP(id,btn){
   btn.classList.add('on');
   if(id==='dash') renderDashboard();
   if(id==='manage') renderManage();
-  if(id==='attend'){ initAttendanceTab(); openAttGrid(); }
+  if(id==='attend'){ openAttGrid(); }
   if(id==='calendar') initCalendarTab();
   if(id==='grade'){
     var _gel=document.getElementById('ap-grade-content');
@@ -6731,6 +6731,7 @@ function _agTotals(sid){
   var t={p:0,x:0,l:0,s:0,k:0};_ag.data.cols.forEach(function(c){t[_agMark(sid,c.id)]++;});return t;
 }
 async function openAttGrid(){
+  _ag.old=false;
   var ov=document.getElementById('ag-ov');
   if(!ov){
     ov=document.createElement('div');ov.id='ag-ov';
@@ -6746,7 +6747,16 @@ async function openAttGrid(){
   await _agLoadData();
   _agRender();
 }
-function closeAttGrid(){var ov=document.getElementById('ag-ov');if(ov)ov.style.display='none';}
+function closeAttGrid(){
+  var ov=document.getElementById('ag-ov');if(ov)ov.style.display='none';
+  if(_ag.old)return; // กำลังดูข้อมูลเก่า: คงหน้าเดิมไว้
+  var d=document.getElementById('snav-dash');if(d&&typeof showAP==='function')showAP('dash',d);
+}
+function _agOpenOld(){
+  _ag.old=true;var ov=document.getElementById('ag-ov');if(ov)ov.style.display='none';
+  try{initAttendanceTab();}catch(e){}
+  toast('ข้อมูลเช็คชื่อเดิม (ดูอย่างเดียว) — กดเมนู เช็คชื่อ เพื่อกลับตารางใหม่');
+}
 async function _agLoadSubjects(){
   try{var r=await SB.from('settings').select('value').eq('key',_agFull('agrid_subjects')).maybeSingle();_ag.subjects=(r&&r.data&&r.data.value)||{};}catch(e){_ag.subjects={};}
 }
@@ -6813,6 +6823,7 @@ function _agRender(){
    +'<span id="ag-status" style="font-size:12px;font-weight:700;color:#94A3B8;"></span>'
    +'<span style="flex:1;"></span>'
    +(_ag.sid?'<button onclick="_agExportPDF()" style="'+btn+'">🖨️ พิมพ์/PDF</button><button onclick="_agExportExcel()" style="'+btn+'">📊 Excel</button>':'')
+   +'<button onclick="_agOpenOld()" style="'+btn+'color:#64748B;margin-left:auto;">📜 ข้อมูลเดิม</button>'
    +'<button onclick="_agOpenSubjectModal(true)" title="แก้ไข/ลบวิชานี้" style="'+btn+(_ag.sid?'':'display:none;')+'">⚙️</button>'
    +'</div>';
   if(!_ag.room){h+='<div style="padding:40px;text-align:center;color:#64748B;">ยังไม่มีห้องเรียน</div>';}
