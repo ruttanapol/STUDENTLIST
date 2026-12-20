@@ -776,6 +776,30 @@ async function sbAddHomework(hw) {
   }
 }
 
+// เปลี่ยนเลข "ครั้งที่" ของงาน โดยย้ายคะแนนที่ส่งแล้ว (submissions) ตามไปด้วย
+async function sbRenameHomework(oldNum,newNum,room,term,newTitle){
+  if(oldNum===newNum)return;
+  if(USE_SUPABASE){
+    const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
+    const r1=await SB.from('homeworks').update({num:newNum}).eq('num',oldNum).eq('teacher_id',tid).eq('room',room||'').eq('term',term);
+    if(r1.error)throw r1.error;
+    const upd={hw_num:newNum};if(newTitle)upd.hw_title=newTitle;
+    const r2=await SB.from('submissions').update(upd).eq('hw_num',oldNum).eq('teacher_id',tid).eq('room',room||'').eq('term',term);
+    if(r2.error){ // ย้อนกลับเลขงาน ไม่ให้คะแนนแยกจากงาน
+      await SB.from('homeworks').update({num:oldNum}).eq('num',newNum).eq('teacher_id',tid).eq('room',room||'').eq('term',term);
+      throw r2.error;
+    }
+    await reloadHomeworks();await reloadSubmissions();
+  } else {
+    DB.homeworks.forEach(h=>{if(h.num===oldNum&&(h.room||'')===(room||'')&&(h.term||1)===term)h.num=newNum;});
+    const ns={};
+    Object.entries(DB.submissions).forEach(([k,v])=>{
+      if(v.hwNum===oldNum&&(v.room||'')===(room||'')&&(v.term||1)===term){const nv={...v,hwNum:newNum};if(newTitle)nv.hwTitle=newTitle;ns[subKey(v.sid,newNum,v.room,v.term||1)]=nv;}
+      else ns[k]=v;
+    });
+    DB.submissions=ns;saveDB();
+  }
+}
 async function sbDeleteHomework(num,room,term){
   if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';let q=SB.from('homeworks').delete().eq('num',num).eq('teacher_id',tid).eq('term',term||DB.currentTerm||1);if(room!==undefined)q=q.eq('room',room);const{error}=await q;if(error)throw error;await reloadHomeworks();}else{DB.homeworks=DB.homeworks.filter(h=>!(h.num===num&&(h.term||1)===(term||DB.currentTerm||1)&&(room===undefined||h.room===room)));saveDB();}
 }
@@ -4833,7 +4857,10 @@ async function saveHWWithFile() {
   if(!num||isNaN(num)){toast('กรุณากรอกลำดับชิ้นงาน','warn');return;}
   if(!title){toast('กรุณากรอกชื่อชิ้นงาน','warn');return;}
   if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}
-  const isNewHW=!_hwFind(h=>h.num===num&&h.room===room);
+  const editing=(_hwEditing&&_hwEditing.room===room)?_hwEditing:null;
+  const renaming=!!editing&&editing.num!==num;
+  if(renaming&&_hwFind(h=>h.num===num&&h.room===room)){toast('มีงานครั้งที่ '+num+' ในห้องนี้แล้ว กรุณาใช้เลขอื่น','warn');return;}
+  const isNewHW=!editing&&!_hwFind(h=>h.num===num&&h.room===room);
   if(isNewHW) {
     const hwLimit = checkPlanLimit('homework');
     if(!hwLimit.ok) { showUpgradeModal(hwLimit.msg); return; }
@@ -4856,11 +4883,12 @@ async function saveHWWithFile() {
     }
   } else {
     // ใช้ไฟล์เดิมถ้ามี
-    const existing = _hwFind(h => h.num === num);
+    const existing = _hwFind(h => h.num === (editing?editing.num:num) && h.room === room);
     if(existing) { fileUrl = existing.fileUrl||''; fileName = existing.fileName||''; }
   }
 
   try {
+    if(renaming) await sbRenameHomework(editing.num, num, room, DB.currentTerm||1, title);
     await sbAddHomework({num, title, subject, maxScore, deadline, fileUrl, fileName, room});
     updateHWFilePreview(num);
     resetHWForm();
