@@ -508,7 +508,8 @@ async function loadFromSupabase() {
   );
   // โหลด seqNums (เลขที่นักเรียนในห้อง)
   const seqNumsKey = tid ? 'seq_nums_'+tid : 'seq_nums';
-  DB.seqNums = settingsMap[seqNumsKey] || {}; // {room: {sid: seqNum}}
+  // รองรับคีย์เก่าที่เคยบันทึกซ้อน tid (seq_nums_<tid>_<tid>) จากบัคเดิม
+  DB.seqNums = settingsMap[seqNumsKey] || (tid ? settingsMap['seq_nums_'+tid+'_'+tid] : null) || {}; // {room: {sid: seqNum}}
 }
 
 // ---- Realtime subscription ----
@@ -790,8 +791,7 @@ async function sbRecordSubmission(sub) {
       room: sub.room, score: sub.score, max_score: sub.maxScore, teacher_id: tid, term: _subTerm
     });
     if(error) throw error;
-await reloadSubmissions();
-renderDashboard();
+    if(!sub.noReload){await reloadSubmissions();renderDashboard();}
   } else {
     const key = subKey(sub.sid, sub.hwNum, sub.room, sub.term||1);
     DB.submissions[key] = {...sub, ts: ts()};
@@ -807,11 +807,11 @@ async function sbDeleteSubmission(sub){
     const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
     const {error}=await SB.from('submissions').delete().eq('student_id',sub.sid).eq('hw_num',sub.hwNum).eq('room',sub.room||'').eq('teacher_id',tid).eq('term',_t);
     if(error)throw error;
-    await reloadSubmissions();
+    if(!sub.noReload)await reloadSubmissions();
   } else {
     delete DB.submissions[subKey(sub.sid,sub.hwNum,sub.room,_t)];saveDB();
   }
-  renderDashboard();
+  if(!sub.noReload)renderDashboard();
 }
 
 async function sbUpdateScore(sid, hwNum, score, room, term) {
@@ -1931,6 +1931,7 @@ function filterTeacherList(q){
   renderTeacherDropdown(filtered);
 }
 
+var STU_SELECTED_TEACHER=null;
 function selectTeacher(id, name, username){
   STU_SELECTED_TEACHER = {id, display_name:name, username};
   document.getElementById('stu-teacher-search').value = name;
@@ -2663,7 +2664,7 @@ function renderTable(){
         <div style="text-align:right;font-size:14px;margin-top:2px;">
           <span style="font-weight:700;color:var(--green-dark);font-size:16px;">${done}</span>
           <span style="color:var(--text3);">/${stuHWs.length}</span>
-          ${(()=>{let sc=0,mx=0;stuHWs.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub){const ms=authMaxScore(h,sub);sc+=clampedItemScore(sub,ms);mx+=ms;}else{mx+=h.maxScore||100;}});return mx>0?`<span style="font-size:12px;color:var(--purple);font-weight:700;margin-left:4px;">${sc}/${mx}</span>`:'';})()}
+          ${(()=>{let sc=0,mx=0;stuHWs.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub){const ms=authMaxScore(h,sub);sc+=clampedItemScore(sub,ms);mx+=ms;}else{mx+=h.maxScore||100;}});return mx>0?`<span style="font-size:12px;color:var(--purple);font-weight:700;margin-left:4px;">${sc}/${mx}</span>`:'';})()}
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px;">
@@ -2689,7 +2690,7 @@ function showDetail(sid){
       <button onclick="document.getElementById('detail-panel').style.display='none'" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-size:16px;color:var(--text2);display:flex;align-items:center;justify-content:center;">✕</button>
     </div>
     <div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:6px;">✅ ส่งแล้ว (${done.length})</div>
-    ${done.map(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];const scoreStr=(sub.score!==null&&sub.score!==undefined)?`<span style="font-size:12px;font-weight:700;color:var(--purple);background:var(--purple-light);padding:2px 8px;border-radius:10px;">${sub.score}/${authMaxScore(h,sub)}</span>`:'';;return `<div class="ds-row"><span>${escapeHtml(h.title)} ${scoreStr}</span><span style="font-size:12px;color:var(--text3);">${sub.ts}</span></div>`;}).join('')||'<div style="font-size:13px;color:var(--text3);padding:6px 0;">ยังไม่มี</div>'}
+    ${done.map(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];const scoreStr=(sub.score!==null&&sub.score!==undefined)?`<span style="font-size:12px;font-weight:700;color:var(--purple);background:var(--purple-light);padding:2px 8px;border-radius:10px;">${sub.score}/${authMaxScore(h,sub)}</span>`:'';;return `<div class="ds-row"><span>${escapeHtml(h.title)} ${scoreStr}</span><span style="font-size:12px;color:var(--text3);">${sub.ts}</span></div>`;}).join('')||'<div style="font-size:13px;color:var(--text3);padding:6px 0;">ยังไม่มี</div>'}
     <div style="font-size:13px;font-weight:700;color:var(--red);margin:12px 0 6px;">❌ ยังไม่ส่ง (${miss.length})</div>
     ${miss.map(h=>`<div class="ds-row"><span>${escapeHtml(h.title)}</span><span style="font-size:12px;color:var(--text2);">${escapeHtml(h.subject)}</span></div>`).join('')||'<div style="font-size:13px;color:var(--green-dark);padding:6px 0;">🎉 ส่งครบทุกชิ้น!</div>'}
   </div>`;
@@ -2730,7 +2731,7 @@ async function saveEditStu(){
     // บันทึก seqNum: จัดเลขที่ใหม่ ถ้าเลขชนกับคนอื่น คนเดิมเลื่อนเป็นเลขถัดไป
     {
       const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
-      const seqKey='seq_nums_'+tid;
+      const seqKey='seq_nums'; // sbSaveSettings ต่อ _teacherId ให้เอง (ห้ามใส่ tid ซ้ำ)
       const _touched=[];
       if(!DB.seqNums)DB.seqNums={};
       for(const rm in DB.seqNums){if(DB.seqNums[rm][oldId]){delete DB.seqNums[rm][oldId];_touched.push(rm);}}
@@ -2740,7 +2741,7 @@ async function saveEditStu(){
         const _cur=_me?stuNo(_me):'-';
         _renumberRoom(newRoom,newId,seqVal>0?seqVal:(_cur==='-'?9999:_cur));
       }
-      try{await sbSaveSettings(seqKey,DB.seqNums);}catch(e){}
+      try{await sbSaveSettings(seqKey,DB.seqNums);}catch(e){toast('บันทึกเลขที่ไม่สำเร็จ: '+e.message,'err');}
     }
     closeEditStu();
     try{if(typeof _gsRefreshIfOpen==='function')_gsRefreshIfOpen();}catch(e){}
@@ -3262,7 +3263,7 @@ function buildExportData(){
     const rows=students.map((s,idx)=>{
       const row={เลขที่:stuNo(s),เลขประจำตัว:s.id,'ชื่อ-นามสกุล':s.name,ห้อง:s.room};
       let totalScore=0,totalMax=0,doneCount=0;
-      selectedHWs.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];const maxScore=authMaxScore(h,sub);if(sub){doneCount++;const sc=clampedItemScore(sub,maxScore);totalScore+=sc;totalMax+=maxScore;row['งานครั้งที่ '+h.num]=(sub.score!==null&&sub.score!==undefined)?sub.score:(sub.maxScore||h.maxScore||100);}else{totalMax+=maxScore;row['งานครั้งที่ '+h.num]='—';}});
+      selectedHWs.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];const maxScore=authMaxScore(h,sub);if(sub){doneCount++;const sc=clampedItemScore(sub,maxScore);totalScore+=sc;totalMax+=maxScore;row['งานครั้งที่ '+h.num]=(sub.score!==null&&sub.score!==undefined)?sub.score:(sub.maxScore||h.maxScore||100);}else{totalMax+=maxScore;row['งานครั้งที่ '+h.num]='—';}});
       row['ส่งแล้ว']=doneCount+'/'+selectedHWs.length;
       row['คะแนนรวม']=totalScore;
       row['คะแนนเต็มรวม']=hwTotalMax;
@@ -3436,7 +3437,7 @@ function renderStudentScoreList(){
     return;
   }
   list.innerHTML=hws.map(h=>{
-    const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];
+    const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];
     const hasSub=!!sub;
     const scoreVal=hasSub&&sub.score!==null&&sub.score!==undefined?sub.score:'';
     const statusBadge=hasSub
@@ -5622,7 +5623,7 @@ async function exportPrimaryGradeExcel() {
   const wsData=[['ลำดับ','รหัส','ชื่อ','ห้อง','คะแนนงาน%','คะแนนสอบ','รวม','เกรด','GPA'],
     ...students.map((s,i)=>{
       let hwTotal=0,hwMax=0;
-      hws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub?.score!=null){const ms=authMaxScore(h,sub);hwTotal+=Math.min(parseFloat(sub.score)||0,ms);hwMax+=ms;}else hwMax+=parseFloat(h.maxScore||100);});
+      hws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub?.score!=null){const ms=authMaxScore(h,sub);hwTotal+=Math.min(parseFloat(sub.score)||0,ms);hwMax+=ms;}else hwMax+=parseFloat(h.maxScore||100);});
       const hwPct=hwMax>0?(hwTotal/hwMax)*100:0;
       const exam=examMatched[s.id]??null;
       const total=exam!==null?(hwPct*0.5+exam*0.5):hwPct;
@@ -5686,12 +5687,12 @@ function renderSecGrade() {
   const rows=students.map(s=>{
     // คะแนนก่อนกลาง
     let pre=0,preMax=0;
-    preHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub?.score!=null){const ms=authMaxScore(h,sub);pre+=Math.min(parseFloat(sub.score)||0,ms);preMax+=ms;}else preMax+=parseFloat(h.maxScore||100);});
+    preHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub?.score!=null){const ms=authMaxScore(h,sub);pre+=Math.min(parseFloat(sub.score)||0,ms);preMax+=ms;}else preMax+=parseFloat(h.maxScore||100);});
     const prePct=preMax>0?(pre/preMax)*100:0;
 
     // คะแนนหลังกลาง
     let post=0,postMax=0;
-    postHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub?.score!=null){const ms=authMaxScore(h,sub);post+=Math.min(parseFloat(sub.score)||0,ms);postMax+=ms;}else postMax+=parseFloat(h.maxScore||100);});
+    postHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub?.score!=null){const ms=authMaxScore(h,sub);post+=Math.min(parseFloat(sub.score)||0,ms);postMax+=ms;}else postMax+=parseFloat(h.maxScore||100);});
     const postPct=postMax>0?(post/postMax)*100:0;
 
     const midScore=midMatched[s.id]??null;
@@ -5766,9 +5767,9 @@ async function exportSecGradeExcel() {
   const wb=XLSX.utils.book_new();
   const wsData=[['ลำดับ','รหัส','ชื่อ','ห้อง','ก่อนกลาง%','กลางภาค','หลังกลาง%','ปลายภาค','รวม','เกรด','GPA'],
     ...students.map((s,i)=>{
-      let pre=0,preMax=0; preHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub?.score!=null){const ms=authMaxScore(h,sub);pre+=Math.min(parseFloat(sub.score)||0,ms);preMax+=ms;}else preMax+=parseFloat(h.maxScore||100);});
+      let pre=0,preMax=0; preHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub?.score!=null){const ms=authMaxScore(h,sub);pre+=Math.min(parseFloat(sub.score)||0,ms);preMax+=ms;}else preMax+=parseFloat(h.maxScore||100);});
       const prePct=preMax>0?(pre/preMax)*100:0;
-      let post=0,postMax=0; postHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];if(sub?.score!=null){const ms=authMaxScore(h,sub);post+=Math.min(parseFloat(sub.score)||0,ms);postMax+=ms;}else postMax+=parseFloat(h.maxScore||100);});
+      let post=0,postMax=0; postHws.forEach(h=>{const sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub?.score!=null){const ms=authMaxScore(h,sub);post+=Math.min(parseFloat(sub.score)||0,ms);postMax+=ms;}else postMax+=parseFloat(h.maxScore||100);});
       const postPct=postMax>0?(post/postMax)*100:0;
       const mid=midMatched[s.id]??null; const fin=finMatched[s.id]??null;
       let total=prePct*wPre+postPct*wPost+(mid!==null?mid*wMid:0)+(fin!==null?fin*wFin:0);
@@ -6601,8 +6602,9 @@ async function _gsSaveAll(){
   var sv=document.getElementById('gs-sv-btn');if(sv)sv.disabled=true;
   var st=document.getElementById('gs-status');if(st){st.textContent='กำลังบันทึก...';st.style.color='#64748B';}
   var ok=0,fail=0;
-  for(var i=0;i<items.length;i++){var c=items[i];try{await sbRecordSubmission({sid:c.sid,hwNum:c.hwNum,hwTitle:c.hwTitle,room:c.room,score:c.score,maxScore:c.maxScore,term:c.term||1});ok++;}catch(e){fail++;}}
-  for(var j=0;j<dels.length;j++){var d=dels[j];try{await sbDeleteSubmission(d);ok++;}catch(e){fail++;}}
+  for(var i=0;i<items.length;i++){var c=items[i];try{await sbRecordSubmission({sid:c.sid,hwNum:c.hwNum,hwTitle:c.hwTitle,room:c.room,score:c.score,maxScore:c.maxScore,term:c.term||1,noReload:true});ok++;}catch(e){fail++;}}
+  for(var j=0;j<dels.length;j++){var d=dels[j];try{await sbDeleteSubmission(Object.assign({},d,{noReload:true}));ok++;}catch(e){fail++;}}
+  try{await reloadSubmissions();}catch(e){}
   _gsChanges={};if(sv)sv.disabled=false;
   if(!fail){if(st){st.textContent='✅ บันทึก '+ok+' รายการ';st.style.color='#22C55E';setTimeout(function(){if(st)st.textContent='';},3000);}renderDashboard();}
   else{if(st){st.textContent='⚠️ สำเร็จ '+ok+' ล้มเหลว '+fail;st.style.color='#EF4444';}}
@@ -6676,7 +6678,7 @@ function _sfRun(){
     if(!hws.length)return;
     var totalMax=hws.reduce(function(sum,h){return sum+(h.maxScore||100);},0);
     var totalScore=0;var done=0;
-    hws.forEach(function(h){var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,s.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'')];if(sub){done++;totalScore+=(sub.score!==null&&sub.score!==undefined)?Number(sub.score):(h.maxScore||100);}});
+    hws.forEach(function(h){var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,s.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];if(sub){done++;totalScore+=(sub.score!==null&&sub.score!==undefined)?Number(sub.score):(h.maxScore||100);}});
     var pct=totalMax>0?Math.round(totalScore/totalMax*100):0;
     var gv=totalMax>=100?calcGrade(pct):null;
     var ok=_sfType==='grade'?(gv!==null&&gv===_sfGrade):_sfType==='score'?(_sfMode==='below'?totalScore<_sfScore:totalScore>=_sfScore):(_sfMode==='below'?pct<_sfPct:pct>=_sfPct);
@@ -6745,7 +6747,7 @@ function openGradeStats(room){
     if(s.status&&s.status!=='active')return;
     var score=0;
     hws.forEach(function(h){
-      var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];
+      var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];
       if(sub)score+=(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
     });
     var pct=totalMax>0?Math.round(score/totalMax*100):0;
@@ -7007,7 +7009,7 @@ function _sgsCalcActual(sid){
   var totalMax=hws.reduce(function(s,h){return s+(h.maxScore||100);},0);
   var totalScore=0;
   hws.forEach(function(h){
-    var sub=DB.submissions[subKey(sid,h.num,h.room,h.term||1)]||DB.submissions[subKey(sid,h.num,room)]||DB.submissions[subKey(sid,h.num,'')];
+    var sub=DB.submissions[subKey(sid,h.num,h.room,h.term||1)]||DB.submissions[subKey(sid,h.num,'',h.term||1)];
     if(sub) totalScore+=(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
   });
   // scale เป็น 100
@@ -7587,7 +7589,7 @@ function _sgsPreFillFromHW(){
     _sgsCfg.sections.forEach(function(sec){
       var secHWs=hws.filter(function(h){return sec.hws.indexOf(h.num)>=0;});
       var score=secHWs.reduce(function(sum,h){
-        var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,room)]||DB.submissions[subKey(s.id,h.num,'')];
+        var sub=DB.submissions[subKey(s.id,h.num,h.room,h.term||1)]||DB.submissions[subKey(s.id,h.num,'',h.term||1)];
         if(sub) return sum+(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
         return sum;
       },0);
@@ -8471,6 +8473,11 @@ const ATT_STATUS = {
   personal: { label:'ลากิจ',  icon:'📋', bg:'#F5F3FF', color:'#6D28D9', border:'#C4B5FD' },
 };
 
+// นักเรียนที่เช็คชื่อได้ในห้อง: เฉพาะคนที่ยังเรียนอยู่ เรียงตามเลขที่
+function _attActiveStudents(room){
+  return DB.students.filter(s=>s.room===room&&(!s.status||s.status==='active')).sort(stuCmp);
+}
+function _attLocalDate(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function initAttendanceTab() {
   _attStatsData = null; // clear cache ทุกครั้ง เพื่อไม่ให้ข้อมูลเทอมเก่าค้าง
   // Populate room selector
@@ -8482,7 +8489,7 @@ function initAttendanceTab() {
   // Set today's date
   const dateEl = document.getElementById('att-date');
   if(dateEl && !dateEl.value) {
-    dateEl.value = new Date().toISOString().slice(0,10);
+    dateEl.value = _attLocalDate();
   }
 
   // Inject or update term badge near room selector
@@ -8506,8 +8513,7 @@ function renderAttendanceList() {
   const date = document.getElementById('att-date')?.value || '';
   if(!room) return;
 
-  const students = DB.students.filter(s=>s.room===room)
-    .sort((a,b)=>a.name.localeCompare(b.name,'th'));
+  const students = _attActiveStudents(room);
 
   // Load saved records if date+room changed
   _attLoaded = false;
@@ -8522,7 +8528,7 @@ function renderAttendanceList() {
 async function loadAttendanceForDate(date, room) {
   if(!SB || !date || !room) {
     // default all present
-    const students = DB.students.filter(s=>s.room===room);
+    const students = _attActiveStudents(room);
     _attRecords = {};
     _attIsDouble = false;
     students.forEach(s => _attRecords[s.id] = 'present');
@@ -8548,7 +8554,7 @@ async function loadAttendanceForDate(date, room) {
     // migrate old 'leave' → 'sick'
     data.value.records.forEach(r => { _attRecords[r.id] = r.status === 'leave' ? 'sick' : r.status; });
   } else {
-    DB.students.filter(s=>s.room===room).forEach(s => _attRecords[s.id] = 'present');
+    _attActiveStudents(room).forEach(s => _attRecords[s.id] = 'present');
   }
   _attLoaded = true;
 }
@@ -8599,8 +8605,8 @@ function setAttStatus(studentId, btn, status) {
 
 function setAllAttStatus(status) {
   const room = document.getElementById('att-room-sel')?.value || '';
-  DB.students.filter(s=>s.room===room).forEach(s => _attRecords[s.id] = status);
-  const students = DB.students.filter(s=>s.room===room).sort((a,b)=>a.name.localeCompare(b.name,'th'));
+  const students = _attActiveStudents(room);
+  students.forEach(s => _attRecords[s.id] = status);
   _buildStudentList(students);
   updateAttSummary();
 }
@@ -8610,7 +8616,9 @@ function updateAttSummary() {
   if(!el) return;
   const weight = _attIsDouble ? 2 : 1;
   const counts = { present:0, absent:0, late:0, sick:0, personal:0 };
-  Object.values(_attRecords).forEach(s => { if(counts[s]!==undefined) counts[s]++; });
+  const _room = document.getElementById('att-room-sel')?.value || '';
+  const _ok = new Set(_attActiveStudents(_room).map(s=>s.id));
+  Object.entries(_attRecords).forEach(([id,s]) => { if(_ok.has(id)&&counts[s]!==undefined) counts[s]++; });
   el.innerHTML = Object.entries(ATT_STATUS).map(([k,cfg]) =>
     `<div style="flex:1;text-align:center;padding:7px 4px;border-radius:8px;background:${cfg.bg};border:1.5px solid ${cfg.border};">
       <div style="font-size:16px;">${cfg.icon}</div>
@@ -8640,10 +8648,12 @@ async function saveAttendance() {
   const statusEl = document.getElementById('att-save-status');
   if(btn) { btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...'; }
 
-  const students = DB.students.filter(s=>s.room===room);
+  const students = _attActiveStudents(room);
   const records = students.map(s => ({ id:s.id, name:s.name, status:_attRecords[s.id]||'present' }));
   const counts = { present:0, absent:0, late:0, sick:0, personal:0 };
   records.forEach(r => { if(counts[r.status]!==undefined) counts[r.status]++; });
+  // เก็บบันทึกเดิมของคนที่ลาออก/ย้ายภายหลัง ไม่ให้ประวัติวันก่อนหน้าหาย (ไม่นับในยอดวันนี้)
+  DB.students.filter(s=>s.room===room&&s.status&&s.status!=='active'&&_attRecords[s.id]).forEach(s=>records.push({id:s.id,name:s.name,status:_attRecords[s.id]}));
   const weight = _attIsDouble ? 2 : 1;
 
   const dateKey = date.replace(/-/g,'');
@@ -8652,11 +8662,7 @@ async function saveAttendance() {
   const key = `att_t${term}_${dateKey}_${roomKey}`;
   const value = { date, room, term, records, counts, isDouble: _attIsDouble, weight, savedAt: new Date().toISOString() };
 
-  const { data: existing } = await SB.from('settings').select('key')
-    .eq('key', key + '_' + CURRENT_TEACHER.id).maybeSingle();
-  const { error } = existing
-    ? await SB.from('settings').update({ value }).eq('key', key + '_' + CURRENT_TEACHER.id)
-    : await SB.from('settings').insert({ key: key + '_' + CURRENT_TEACHER.id, value });
+  const { error } = await SB.from('settings').upsert({ key: key + '_' + CURRENT_TEACHER.id, value }, { onConflict: 'key' });
 
   if(btn) { btn.disabled = false; btn.textContent = '💾 บันทึกเช็คชื่อ'; }
   if(error) {
@@ -8735,8 +8741,7 @@ function loadHistoryRecord(date, room) {
 function _buildAttExportRows() {
   const room = document.getElementById('att-room-sel')?.value || '';
   const date = document.getElementById('att-date')?.value || '';
-  const students = DB.students.filter(s=>s.room===room)
-    .sort((a,b)=>a.name.localeCompare(b.name,'th'));
+  const students = _attActiveStudents(room);
   const dateDisplay = date ? new Date(date).toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : '';
   const rows = students.map((s,i) => {
     const st = _attRecords[s.id] || 'present';
@@ -8772,7 +8777,71 @@ function exportAttendanceExcel() {
   toast('✅ Export Excel เช็คชื่อสำเร็จ');
 }
 
+// ใบเช็คชื่อรายเดือน (แบบฟอร์มเปล่าสำหรับเขียนมือ) — ตามแบบฟอร์มกระดาษของโรงเรียน
 function exportAttendancePDF() {
+  if(!checkFeatureGate('export_pdf','Export PDF')) return;
+  if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
+  const room = document.getElementById('att-room-sel')?.value || '';
+  if(!room) { toast('กรุณาเลือกห้องก่อน','warn'); return; }
+  const dateStr = document.getElementById('att-date')?.value || _attLocalDate();
+  const d = new Date(dateStr);
+  const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const monthTxt = thMonths[d.getMonth()];
+  const yearBE = d.getFullYear() + 543;
+  const acadYear = d.getMonth() >= 4 ? yearBE : yearBE - 1; // ปีการศึกษาเริ่ม พ.ค.
+  let school = lsGet('school_name');
+  if(!school) {
+    school = (prompt('ชื่อโรงเรียน (ใช้พิมพ์หัวใบเช็คชื่อ — จำไว้ให้ครั้งต่อไป)', 'โรงเรียน') || '').trim();
+    if(school) lsSet('school_name', school);
+  }
+  const advisor = CURRENT_TEACHER?.display_name || '';
+  const roomLabel = /^ม\./.test(room) ? 'ชั้นมัธยมศึกษาปีที่ ' + room.replace(/^ม\./,'') : 'ห้อง ' + room;
+  const students = _attActiveStudents(room);
+  const COLS = 15, BLANK = 2;
+  const total = students.length + BLANK;
+  let body = '';
+  for(let i = 0; i < total; i++) {
+    const s = students[i];
+    const thick = ((i + 1) % 5 === 0) ? ' class="g5"' : '';
+    body += `<tr${thick}><td class="id">${s ? escapeHtml(String(s.id)) : ''}</td><td class="nm">${s ? escapeHtml(s.name) : ''}</td>${'<td></td>'.repeat(COLS)}</tr>`;
+  }
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <title>ใบเช็คชื่อ ${room}</title>
+    <style>
+      @page{size:A4 portrait;margin:9mm 8mm;}
+      *{font-family:Sarabun,sans-serif;box-sizing:border-box;margin:0;padding:0;}
+      body{color:#000;font-size:11pt;}
+      .h{text-align:center;font-weight:700;font-size:13pt;line-height:1.55;}
+      .h2{text-align:center;font-weight:700;font-size:12pt;line-height:1.55;}
+      .mon{font-weight:700;font-size:12pt;margin:2px 0 4px 8mm;}
+      .dots{display:inline-block;border-bottom:1px dotted #000;min-width:70mm;text-align:center;}
+      table{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000;}
+      th,td{border:1px solid #000;height:6.1mm;padding:0 1.5mm;font-size:10.5pt;overflow:hidden;white-space:nowrap;}
+      th{font-weight:700;text-align:center;font-size:9.5pt;padding:0 .5mm;height:7mm;border-bottom:2px solid #000;}
+      td.id{text-align:center;}
+      td.nm{text-align:left;}
+      tr.g5 td{border-bottom:2px solid #000;}
+      thead{display:table-header-group;}
+      tr{page-break-inside:avoid;}
+    </style></head><body>
+    <div class="h">รายชื่อนักเรียน${roomLabel.startsWith('ชั้น')?roomLabel:' '+roomLabel} ปีการศึกษา ${acadYear} ${escapeHtml(school||'')}</div>
+    <div class="h2">ครูที่ปรึกษา : ${escapeHtml(advisor)}</div>
+    <div class="mon">ประจำเดือน <span class="dots">${monthTxt}</span> พ.ศ. <span class="dots" style="min-width:45mm;">${yearBE}</span></div>
+    <table><colgroup><col style="width:22mm"><col style="width:56mm">${'<col>'.repeat(COLS)}</colgroup>
+    <thead><tr><th>เลขประจำตัว</th><th>ชื่อ - สกุล</th>${'<th></th>'.repeat(COLS)}</tr></thead>
+    <tbody>${body}</tbody></table>
+  </body></html>`;
+  const win = window.open('','_blank','width=800,height=900');
+  if(!win) { toast('กรุณาอนุญาต Popup เพื่อ Export PDF','warn'); return; }
+  win.document.write(html);
+  win.document.close();
+  win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
+  toast('✅ สร้างใบเช็คชื่อ '+room+' แล้ว');
+}
+
+// รายงานเช็คชื่อรายวัน (แบบเดิม) — เก็บไว้เผื่อใช้
+function exportAttendanceReportPDF() {
   if(!checkFeatureGate('export_pdf','Export PDF')) return;
   if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
   const { room, dateDisplay, rows, counts, weight } = _buildAttExportRows();
@@ -9034,7 +9103,7 @@ async function loadAttendanceStats() {
     return;
   }
 
-  const students = DB.students.filter(s=>s.room===room).sort((a,b)=>a.name.localeCompare(b.name,'th'));
+  const students = DB.students.filter(s=>s.room===room).sort(stuCmp);
   // Build date list (sorted)
   const dates = data.map(r=>r.value?.date).filter(Boolean).sort();
   // Build lookup: date → {sid: status}
