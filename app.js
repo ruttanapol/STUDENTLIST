@@ -776,8 +776,8 @@ async function sbAddHomework(hw) {
   }
 }
 
-async function sbDeleteHomework(num,room){
-  if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';let q=SB.from('homeworks').delete().eq('num',num).eq('teacher_id',tid);if(room!==undefined)q=q.eq('room',room);const{error}=await q;if(error)throw error;await reloadHomeworks();}else{DB.homeworks=DB.homeworks.filter(h=>!(h.num===num&&(room===undefined||h.room===room)));saveDB();}
+async function sbDeleteHomework(num,room,term){
+  if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';let q=SB.from('homeworks').delete().eq('num',num).eq('teacher_id',tid).eq('term',term||DB.currentTerm||1);if(room!==undefined)q=q.eq('room',room);const{error}=await q;if(error)throw error;await reloadHomeworks();}else{DB.homeworks=DB.homeworks.filter(h=>!(h.num===num&&(h.term||1)===(term||DB.currentTerm||1)&&(room===undefined||h.room===room)));saveDB();}
 }
 
 async function sbRecordSubmission(sub) {
@@ -2287,7 +2287,7 @@ async function onHWFieldChange(){
     const maxScore=parseInt(document.getElementById('hw-maxscore-input').value)||100;
     if(!num||!title)return;
     // ตรวจ plan limit ถ้าเป็นงานใหม่
-    const isNewHWAutoSave=!DB.homeworks.find(h=>h.num===num&&h.room===_hwRoom);
+    const isNewHWAutoSave=!_hwFind(h=>h.num===num&&h.room===_hwRoom);
     if(isNewHWAutoSave){const autoSaveLimit=checkPlanLimit('homework');if(!autoSaveLimit.ok){toast(autoSaveLimit.msg,'warn');return;}}
     await sbAddHomework({num,title,subject,maxScore,room:_hwRoom});
     lsSet('hw_current',{num,title,subject,maxScore,room:_hwRoom});
@@ -2301,7 +2301,7 @@ function updateConflictWarn(){
   const title=document.getElementById('hw-title-input')?.value.trim();
   const warn=document.getElementById('hw-conflict-warn');
   if(!warn)return;
-  const existing=num&&DB.homeworks.find(h=>h.num===num&&h.room===_hwRoom);
+  const existing=num&&_hwFind(h=>h.num===num&&h.room===_hwRoom);
   if(existing&&title&&existing.title!==title){warn.textContent=`⚠️ งานครั้งที่ ${num} มีอยู่แล้ว: "${existing.title}" — จะถูกแทนที่เมื่อบันทึก`;warn.style.display='block';}
   else{warn.style.display='none';}
 }
@@ -2992,7 +2992,7 @@ async function delSubj(n){
 
 async function addHW(){const num=parseInt(document.getElementById('n-hwnum').value);const title=document.getElementById('n-hwtitle').value.trim();const subject=document.getElementById('n-hwsubj').value;const maxScore=parseInt(document.getElementById('n-hwmaxscore')?.value)||100;const room=_hwRoom;if(!num||!title){toast('กรอกให้ครบ','warn');return;}if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}if(DB.homeworks.find(h=>h.num===num&&h.room===room&&(h.term||1)===(DB.currentTerm||1))){toast('งานครั้งที่ '+num+' ของ '+room+' เทอม '+(DB.currentTerm||1)+' มีแล้ว','warn');return;}const limit=checkPlanLimit('homework');if(!limit.ok){showUpgradeModal(limit.msg);return;}try{await sbAddHomework({num,title,subject,maxScore,room,term:DB.currentTerm||1});renderManage();toast('เพิ่มงานครั้งที่ '+num+' ('+room+')');document.getElementById('n-hwnum').value='';document.getElementById('n-hwtitle').value='';}catch(e){toast('เพิ่มไม่สำเร็จ: '+e.message,'err');}}
 
-async function delHW(num,room){room=(room!==undefined)?room:_hwRoom;const h=DB.homeworks.find(x=>x.num===num&&x.room===room);if(!confirm('ลบงานครั้งที่ '+num+' ['+room+']'+(h?' — '+h.title:'')+'?'))return;showActionPopup('กำลังลบชิ้นงาน','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');try{await sbDeleteHomework(num,room);actionPopupDone('ลบชิ้นงานแล้ว','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');renderManage();}catch(e){actionPopupError('ลบไม่สำเร็จ: '+e.message);}}
+async function delHW(num,room){room=(room!==undefined)?room:_hwRoom;const h=_hwFind(x=>x.num===num&&x.room===room);if(!confirm('ลบงานครั้งที่ '+num+' ['+room+']'+(h?' — '+h.title:'')+'?'))return;showActionPopup('กำลังลบชิ้นงาน','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');try{await sbDeleteHomework(num,room,DB.currentTerm||1);actionPopupDone('ลบชิ้นงานแล้ว','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');renderManage();}catch(e){actionPopupError('ลบไม่สำเร็จ: '+e.message);}}
 
 async function clearScans(){
   if(!confirm('ล้างข้อมูลการส่งงานทั้งหมด?'))return;
@@ -3344,7 +3344,7 @@ async function saveHW(){
   const room=_hwRoom;
   if(!num||!title){toast('กรอกให้ครบ','warn');return;}
   if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}
-  const isNew=!DB.homeworks.find(h=>h.num===num&&h.room===room);
+  const isNew=!_hwFind(h=>h.num===num&&h.room===room);
   if(isNew){
     const limit = checkPlanLimit('homework');
     if(!limit.ok){ showUpgradeModal(limit.msg); return; }
@@ -3360,9 +3360,34 @@ async function saveHW(){
   }catch(e){actionPopupError('บันทึกไม่สำเร็จ: '+e.message);}
 }
 
+function _hwFind(pred){const t=DB.currentTerm||1;return DB.homeworks.find(h=>(h.term||1)===t&&pred(h));}
+var _hwEditing=null; // {num,room} ที่กำลังแก้ไข
+function updateHWFormBanner(){
+  const numEl=document.getElementById('n-hwnum');if(!numEl)return;
+  const row=numEl.parentElement&&numEl.parentElement.parentElement;if(!row)return;
+  let b=document.getElementById('hw-edit-banner');
+  if(!b){b=document.createElement('div');b.id='hw-edit-banner';b.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;margin-bottom:10px;font-size:13px;font-weight:700;font-family:Sarabun,sans-serif;';row.parentElement.insertBefore(b,row);}
+  const t=DB.currentTerm||1;const termTxt=t===1?'☀️ เทอม 1':'🍂 เทอม 2';
+  if(_hwEditing){
+    b.style.background='#FEF3C7';b.style.color='#92400E';b.style.border='1.5px solid #FCD34D';
+    b.innerHTML='<span>✏️ กำลังแก้ไขงานครั้งที่ '+_hwEditing.num+' · '+escapeHtml(_hwEditing.room||'')+' · '+termTxt+'</span><button type="button" onclick="cancelEditHW()" style="margin-left:auto;padding:4px 10px;border-radius:8px;border:1.5px solid #FCD34D;background:#fff;color:#92400E;font-weight:700;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">✕ ยกเลิกการแก้ไข</button>';
+  } else {
+    b.style.background=t===1?'#FFFBEB':'#F5F3FF';b.style.color=t===1?'#B45309':'#6D28D9';b.style.border='1.5px solid '+(t===1?'#FDE68A':'#DDD6FE');
+    b.innerHTML='<span>📌 เพิ่มงานใหม่ลง '+termTxt+'</span>';
+  }
+}
+function resetHWForm(){
+  ['n-hwnum','n-hwtitle','n-hwmaxscore','n-hwdeadline'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const fi=document.getElementById('hw-file-input');if(fi)fi.value='';
+  const fl=document.getElementById('hw-file-label');if(fl)fl.textContent='📂 คลิกเพื่อเลือกไฟล์ (PDF, Word, Excel, รูปภาพ)';
+  const fp=document.getElementById('hw-file-preview-new');if(fp)fp.innerHTML='';
+  _hwEditing=null;updateHWFormBanner();
+}
+function cancelEditHW(){resetHWForm();}
 function openEditHW(num){
-  const h=DB.homeworks.find(x=>x.num===num&&x.room===_hwRoom);
+  const h=_hwFind(x=>x.num===num&&x.room===_hwRoom);
   if(!h)return;
+  _hwEditing={num:h.num,room:h.room||_hwRoom};
   document.getElementById('n-hwnum').value=h.num;
   document.getElementById('n-hwtitle').value=h.title;
   document.getElementById('n-hwmaxscore').value=h.maxScore||100;
@@ -3370,7 +3395,9 @@ function openEditHW(num){
   if(subj)subj.value=h.subject||'';
   if(document.getElementById('n-hwdeadline'))document.getElementById('n-hwdeadline').value=h.deadline||'';
   switchManageTab('homework',document.querySelectorAll('.mtab')[3]);
-  document.getElementById('n-hwtitle').focus();
+  updateHWFormBanner();
+  const _t=document.getElementById('n-hwtitle');
+  if(_t){_t.scrollIntoView({behavior:'smooth',block:'center'});_t.focus();}
 }
 
 // ===== RENDER MANAGE EXTENSIONS =====
@@ -3494,7 +3521,7 @@ async function clearOneStudentScore(num){
       if(error)throw error;
       await reloadSubmissions();
     }else{
-      const _delHW=DB.homeworks.find(x=>x.num===num&&x.room===s.room);
+      const _delHW=_hwFind(x=>x.num===num&&x.room===s.room);
       delete DB.submissions[subKey(s.id,num,s.room,_delHW?.term||DB.currentTerm||1)];
       saveDB();
     }
@@ -3540,6 +3567,7 @@ async function saveAllStudentScores(){
 }
 
 function renderManage(){
+  try{updateHWFormBanner();}catch(e){}
   renderStudentsListManage();
   renderPlanLimitBadges();
   renderSubjectsFull();
@@ -4574,10 +4602,10 @@ function populateHWDropdown(){const srs=document.getElementById('scan-room-filte
 
 function filterHWBySubject(){populateHWDropdown();document.getElementById('hw-selected-detail').style.display='none';const dd=document.getElementById('hw-select-dropdown');if(dd)dd.value='';document.getElementById('hw-num-input').value='';document.getElementById('hw-title-input').value='';document.getElementById('hw-maxscore-input').value='';}
 function populateHWRoomSelect(){const sel=document.getElementById('hw-room-select');if(!sel)return;const allR=[...new Set([...DB.rooms,...DB.students.map(s=>s.room)])].filter(Boolean).sort((a,b)=>a.localeCompare(b,'th',{numeric:true,sensitivity:'base'}));if(!allR.length){sel.innerHTML='<option value="">— ยังไม่มีห้องเรียน (ไปเพิ่มที่แท็บ 🏫 ห้องเรียน) —</option>';return;}const cur=sel.value||_hwRoom;sel.innerHTML='<option value="">— เลือกห้องเรียน —</option>'+allR.map(r=>`<option value="${r}" ${r===cur?'selected':''}>${r}</option>`).join('');if(cur&&allR.includes(cur))sel.value=cur;}
-function setHWRoom(room){_hwRoom=room;renderManage();}
+function setHWRoom(room){_hwRoom=room;_hwEditing=null;renderManage();}
 function filterScanByRoom(){populateHWDropdown();document.getElementById('hw-selected-detail').style.display='none';const dd=document.getElementById('hw-select-dropdown');if(dd)dd.value='';}
 
-function selectHWFromDropdown(val){if(!val){document.getElementById('hw-selected-detail').style.display='none';document.getElementById('hw-num-input').value='';document.getElementById('hw-title-input').value='';document.getElementById('hw-maxscore-input').value='';return;}const[ns,hr]=val.split('|');const num=parseInt(ns);const hw=DB.homeworks.find(h=>h.num===num&&(h.room===(hr||'')||(!h.room&&!hr)));if(!hw)return;
+function selectHWFromDropdown(val){if(!val){document.getElementById('hw-selected-detail').style.display='none';document.getElementById('hw-num-input').value='';document.getElementById('hw-title-input').value='';document.getElementById('hw-maxscore-input').value='';return;}const[ns,hr]=val.split('|');const num=parseInt(ns);const hw=_hwFind(h=>h.num===num&&(h.room===(hr||'')||(!h.room&&!hr)));if(!hw)return;
 
   // ใช้ maxScore ของชิ้นงานโดยตรง (ระบบใหม่กำหนดคะแนนต่อชิ้นงาน)
   const scorePerHW = hw.maxScore || 100;
@@ -4805,7 +4833,7 @@ async function saveHWWithFile() {
   if(!num||isNaN(num)){toast('กรุณากรอกลำดับชิ้นงาน','warn');return;}
   if(!title){toast('กรุณากรอกชื่อชิ้นงาน','warn');return;}
   if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}
-  const isNewHW=!DB.homeworks.find(h=>h.num===num&&h.room===room);
+  const isNewHW=!_hwFind(h=>h.num===num&&h.room===room);
   if(isNewHW) {
     const hwLimit = checkPlanLimit('homework');
     if(!hwLimit.ok) { showUpgradeModal(hwLimit.msg); return; }
@@ -4828,14 +4856,14 @@ async function saveHWWithFile() {
     }
   } else {
     // ใช้ไฟล์เดิมถ้ามี
-    const existing = DB.homeworks.find(h => h.num === num);
+    const existing = _hwFind(h => h.num === num);
     if(existing) { fileUrl = existing.fileUrl||''; fileName = existing.fileName||''; }
   }
 
   try {
     await sbAddHomework({num, title, subject, maxScore, deadline, fileUrl, fileName, room});
-    if(fileInput) fileInput.value = '';
     updateHWFilePreview(num);
+    resetHWForm();
     setTimeout(() => actionPopupDone('บันทึกงานแล้ว ✅','ครั้งที่ '+num+': '+title,'add'), 100);
   } catch(e) {
     actionPopupError('ไม่สำเร็จ: '+e.message);
@@ -4844,7 +4872,7 @@ async function saveHWWithFile() {
 
 async function removeHWFile(hwNum) {
   if(!confirm('ลบไฟล์แนบของงานชิ้นที่ '+hwNum+'?')) return;
-  const h = DB.homeworks.find(x => x.num === hwNum);
+  const h = _hwFind(x => x.num === hwNum);
   if(!h) return;
   h.fileUrl = ''; h.fileName = '';
   await sbAddHomework({num:h.num,title:h.title,subject:h.subject,maxScore:h.maxScore,deadline:h.deadline,fileUrl:'',fileName:'',room:h.room||_hwRoom});
@@ -4855,7 +4883,7 @@ async function removeHWFile(hwNum) {
 function updateHWFilePreview(hwNum) {
   const el = document.getElementById('hw-file-preview-'+hwNum);
   if(!el) return;
-  const h = DB.homeworks.find(x => x.num === hwNum);
+  const h = _hwFind(x => x.num === hwNum);
   if(h && h.fileUrl) {
     el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:var(--green-light);border:1.5px solid #86EFAC;border-radius:10px;padding:8px 12px;margin-top:8px;">
       <span style="font-size:18px;">${getFileIcon(h.fileName)}</span>
@@ -8778,7 +8806,7 @@ function exportAttendanceExcel() {
 }
 
 // ใบเช็คชื่อรายเดือน (แบบฟอร์มเปล่าสำหรับเขียนมือ) — ตามแบบฟอร์มกระดาษของโรงเรียน
-function exportAttendancePDF() {
+function exportAttendanceBlankFormPDF() {
   if(!checkFeatureGate('export_pdf','Export PDF')) return;
   if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
   const room = document.getElementById('att-room-sel')?.value || '';
@@ -8794,7 +8822,6 @@ function exportAttendancePDF() {
     school = (prompt('ชื่อโรงเรียน (ใช้พิมพ์หัวใบเช็คชื่อ — จำไว้ให้ครั้งต่อไป)', 'โรงเรียน') || '').trim();
     if(school) lsSet('school_name', school);
   }
-  const advisor = CURRENT_TEACHER?.display_name || '';
   const roomLabel = /^ม\./.test(room) ? 'ชั้นมัธยมศึกษาปีที่ ' + room.replace(/^ม\./,'') : 'ห้อง ' + room;
   const students = _attActiveStudents(room);
   const COLS = 15, BLANK = 2;
@@ -8826,7 +8853,7 @@ function exportAttendancePDF() {
       tr{page-break-inside:avoid;}
     </style></head><body>
     <div class="h">รายชื่อนักเรียน${roomLabel.startsWith('ชั้น')?roomLabel:' '+roomLabel} ปีการศึกษา ${acadYear} ${escapeHtml(school||'')}</div>
-    <div class="h2">ครูที่ปรึกษา : ${escapeHtml(advisor)}</div>
+    <div class="h2">ครูที่ปรึกษา : <span class="dots" style="min-width:90mm;">&nbsp;</span></div>
     <div class="mon">ประจำเดือน <span class="dots">${monthTxt}</span> พ.ศ. <span class="dots" style="min-width:45mm;">${yearBE}</span></div>
     <table><colgroup><col style="width:22mm"><col style="width:56mm">${'<col>'.repeat(COLS)}</colgroup>
     <thead><tr><th>เลขประจำตัว</th><th>ชื่อ - สกุล</th>${'<th></th>'.repeat(COLS)}</tr></thead>
@@ -8841,7 +8868,7 @@ function exportAttendancePDF() {
 }
 
 // รายงานเช็คชื่อรายวัน (แบบเดิม) — เก็บไว้เผื่อใช้
-function exportAttendanceReportPDF() {
+function exportAttendancePDF() {
   if(!checkFeatureGate('export_pdf','Export PDF')) return;
   if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
   const { room, dateDisplay, rows, counts, weight } = _buildAttExportRows();
@@ -9224,37 +9251,96 @@ async function exportAttendanceStatsPDF() {
   if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
   if(!_attStatsData) { toast('กรุณากด "โหลดสถิติ" ก่อน', 'warn'); return; }
   const { room, students, dates, dayMap, dayWeight } = _attStatsData;
-  const tableHTML = _buildAttStatsTableHTML(room, students, dates, dayMap, true, dayWeight);
-  const dateStr = new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
+  if(!dates.length) { toast('ยังไม่มีข้อมูลเช็คชื่อ','warn'); return; }
 
-  const html = `<!DOCTYPE html><html><head>
-    <meta charset="UTF-8">
+  const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const first = new Date(dates[0]), last = new Date(dates[dates.length-1]);
+  const yearBE = last.getFullYear() + 543;
+  const acadYear = first.getMonth() >= 4 ? first.getFullYear() + 543 : first.getFullYear() + 542;
+  const monthTxt = (first.getFullYear()===last.getFullYear() && first.getMonth()===last.getMonth())
+    ? thMonths[first.getMonth()] : thMonths[first.getMonth()] + ' – ' + thMonths[last.getMonth()];
+  let school = lsGet('school_name');
+  if(!school) {
+    school = (prompt('ชื่อโรงเรียน (ใช้พิมพ์หัวใบเช็คชื่อ — จำไว้ให้ครั้งต่อไป)', 'โรงเรียน') || '').trim();
+    if(school) lsSet('school_name', school);
+  }
+  const roomLabel = /^ม\./.test(room) ? 'ชั้นมัธยมศึกษาปีที่ ' + room.replace(/^ม\./,'') : 'ห้อง ' + room;
+
+  // เดือน → กลุ่มคอลัมน์
+  const groups = [];
+  dates.forEach(d => {
+    const dt = new Date(d), key = dt.getFullYear()+'-'+dt.getMonth();
+    let g = groups[groups.length-1];
+    if(!g || g.key !== key) { g = { key, label: thMonths[dt.getMonth()], dates: [] }; groups.push(g); }
+    g.dates.push(d);
+  });
+  const totals = {};
+  students.forEach(s => { totals[s.id] = {present:0,absent:0,late:0,sick:0,personal:0}; });
+  dates.forEach(d => {
+    const w = dayWeight[d] || 1;
+    students.forEach(s => {
+      const st = dayMap[d]?.[s.id] ?? 'present';
+      if(totals[s.id][st] !== undefined) totals[s.id][st] += w;
+    });
+  });
+  const stLabel = {withdrawn:'(ลาออก)', transferred:'(ย้ายออก)', leave:'(ลาพัก)'};
+  const body = students.map((s, i) => {
+    const isIn = s.status && s.status !== 'active';
+    const t = totals[s.id];
+    const cells = dates.map(d => {
+      const st = dayMap[d]?.[s.id] ?? 'present';
+      return `<td class="c">${ATT_SYMBOL[st] || ''}</td>`;
+    }).join('');
+    const thick = ((i+1) % 5 === 0) ? ' class="g5"' : '';
+    return `<tr${thick}><td class="id">${escapeHtml(String(s.id))}</td><td class="nm">${escapeHtml(s.name)}${isIn?' '+(stLabel[s.status]||''):''}</td>${cells}<td class="c b">${t.present}</td><td class="c">${t.late}</td><td class="c">${t.sick}</td><td class="c">${t.personal}</td><td class="c b">${t.absent}</td></tr>`;
+  }).join('');
+  const monthHead = groups.map(g => `<th colspan="${g.dates.length}">${g.label}</th>`).join('');
+  const dayHead = dates.map(d => {
+    const dt = new Date(d), dbl = (dayWeight[d]||1) > 1;
+    return `<th class="dd">${dt.getDate()}${dbl?'<sup>2</sup>':''}</th>`;
+  }).join('');
+  const wide = dates.length > 24;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-    <title>สมุดเช็คชื่อ ${room}</title>
+    <title>สถิติสะสม ${room}</title>
     <style>
+      @page{size:${wide?'A3':'A4'} landscape;margin:8mm;}
       *{font-family:Sarabun,sans-serif;box-sizing:border-box;margin:0;padding:0;}
-      body{font-size:10pt;color:#1E293B;padding:8mm 10mm;}
-      h1{font-size:14pt;font-weight:700;margin-bottom:4px;}
-      .meta{font-size:9pt;color:#64748B;margin-bottom:10px;}
-      table{border-collapse:collapse;width:100%;}
-      th,td{border:1px solid #999;padding:2px 3px;text-align:center;}
-      @media print{
-        @page{size:A3 landscape;margin:8mm;}
-        body{padding:0;}
-      }
-    </style>
-  </head><body>
-    <h1>สมุดเช็คชื่อ — ห้อง ${room}</h1>
-    <div class="meta">พิมพ์วันที่ ${dateStr} &nbsp;|&nbsp; ม=มา &nbsp;ส=สาย &nbsp;ป=ลาป่วย &nbsp;ก=ลากิจ &nbsp;ข=ขาด</div>
-    ${tableHTML}
-    <script>window.onload=()=>setTimeout(()=>{window.print();},600);</script>
+      body{color:#000;font-size:10.5pt;}
+      .h{text-align:center;font-weight:700;font-size:13pt;line-height:1.55;}
+      .h2{text-align:center;font-weight:700;font-size:12pt;line-height:1.55;}
+      .mon{font-weight:700;font-size:12pt;margin:2px 0 4px 6mm;}
+      .dots{display:inline-block;border-bottom:1px dotted #000;min-width:70mm;text-align:center;}
+      table{width:100%;border-collapse:collapse;border:2px solid #000;}
+      th,td{border:1px solid #000;height:6mm;padding:0 1mm;font-size:10pt;white-space:nowrap;}
+      th{font-weight:700;text-align:center;font-size:9.5pt;height:6mm;}
+      thead tr:last-child th{border-bottom:2px solid #000;}
+      td.id{text-align:center;width:20mm;}
+      td.nm{text-align:left;width:58mm;}
+      td.c{text-align:center;}
+      td.b{font-weight:700;}
+      th.dd{font-weight:400;padding:0;min-width:5.5mm;}
+      tr.g5 td{border-bottom:2px solid #000;}
+      thead{display:table-header-group;}
+      tr{page-break-inside:avoid;}
+      .legend{font-size:9pt;margin-top:3mm;}
+    </style></head><body>
+    <div class="h">รายชื่อนักเรียน ${roomLabel} ปีการศึกษา ${acadYear} ${escapeHtml(school||'')}</div>
+    <div class="h2">ครูที่ปรึกษา : <span class="dots" style="min-width:90mm;">&nbsp;</span></div>
+    <div class="mon">ประจำเดือน <span class="dots">${monthTxt}</span> พ.ศ. <span class="dots" style="min-width:40mm;">${yearBE}</span></div>
+    <table><thead>
+      <tr><th rowspan="2" style="width:20mm">เลขประจำตัว</th><th rowspan="2" style="width:58mm">ชื่อ - สกุล</th>${monthHead}<th rowspan="2" style="width:7mm">ม</th><th rowspan="2" style="width:7mm">ส</th><th rowspan="2" style="width:7mm">ป</th><th rowspan="2" style="width:7mm">ก</th><th rowspan="2" style="width:7mm">ข</th></tr>
+      <tr>${dayHead}</tr>
+    </thead><tbody>${body}</tbody></table>
+    <div class="legend">ม=มา ส=สาย ป=ลาป่วย ก=ลากิจ ข=ขาด · <sup>2</sup>=คาบคู่ (นับ ×2 ในผลรวม) · พิมพ์ ${new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'})}</div>
+    <script>window.onload=()=>setTimeout(()=>{window.print();},800);</script>
   </body></html>`;
 
   const win = window.open('','_blank');
   if(!win) { toast('กรุณาอนุญาต Popup','warn'); return; }
   win.document.write(html);
   win.document.close();
-  toast('✅ เปิดหน้า Export PDF สมุดเช็คชื่อ');
+  toast('✅ เปิดหน้า Export PDF สถิติสะสม');
 }
 
 function switchAttTab(tab) {
