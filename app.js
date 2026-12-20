@@ -6571,7 +6571,7 @@ function _gsRender(){
   thr.appendChild(th0);thr.appendChild(th1);
   hws.forEach(function(h){
     var th=document.createElement('th');th.style.cssText='background:#EFF6FF;border-bottom:2px solid #BFDBFE;border-right:1px solid #BFDBFE;width:'+CW+'px;min-width:'+CW+'px;padding:0;';
-    th.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;padding:5px 3px;gap:2px;"><div style="font-size:11px;font-weight:800;color:#1E40AF;">งาน '+h.num+'</div><div style="font-size:10px;font-weight:700;color:#7C3AED;background:#EDE9FE;border-radius:6px;padding:1px 6px;">เต็ม '+(h.maxScore||100)+'</div><div style="font-size:9px;color:#64748B;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+h.title+'</div><div style="display:flex;gap:3px;align-items:center;"><input id="gsfi_'+h.num+'" type="number" min="0" max="'+(h.maxScore||100)+'" placeholder="'+(h.maxScore||100)+'" style="width:34px;height:20px;border:1.5px solid #BFDBFE;border-radius:5px;text-align:center;font-size:10px;font-family:Sarabun,sans-serif;"><button onclick="_gsColFill('+h.num+','+(h.maxScore||100)+')" style="padding:2px 5px;background:#2563EB;color:#fff;border:none;border-radius:5px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">ทั้งหมด</button></div><button onclick="_gsOpenCalc('+h.num+',\''+(h.room||room)+'\','+(h.term||1)+')" title="คิดคะแนนจากคะแนนดิบ" style="padding:2px 6px;background:#F5F3FF;color:#6D28D9;border:1.5px solid #DDD6FE;border-radius:6px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">🧮 คิดคะแนน</button></div>';
+    th.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;padding:5px 3px;gap:2px;"><div style="font-size:11px;font-weight:800;color:#1E40AF;">งาน '+h.num+'</div><div style="font-size:10px;font-weight:700;color:#7C3AED;background:#EDE9FE;border-radius:6px;padding:1px 6px;">เต็ม '+(h.maxScore||100)+'</div><div title="'+String(h.title||'').replace(/"/g,'&quot;')+'" style="font-size:10px;line-height:1.25;color:#475569;max-width:72px;white-space:normal;word-break:break-word;text-align:center;">'+h.title+'</div><div style="display:flex;gap:3px;align-items:center;"><input id="gsfi_'+h.num+'" type="number" min="0" max="'+(h.maxScore||100)+'" placeholder="'+(h.maxScore||100)+'" style="width:34px;height:20px;border:1.5px solid #BFDBFE;border-radius:5px;text-align:center;font-size:10px;font-family:Sarabun,sans-serif;"><button onclick="_gsColFill('+h.num+','+(h.maxScore||100)+')" style="padding:2px 5px;background:#2563EB;color:#fff;border:none;border-radius:5px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">ทั้งหมด</button></div><button onclick="_gsOpenCalc('+h.num+',\''+(h.room||room)+'\','+(h.term||1)+')" title="คิดคะแนนจากคะแนนดิบ" style="padding:2px 6px;background:#F5F3FF;color:#6D28D9;border:1.5px solid #DDD6FE;border-radius:6px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">🧮 คิดคะแนน</button></div>';
     thr.appendChild(th);
   });
   var tht=document.createElement('th');tht.style.cssText='background:#FAF5FF;border-bottom:2px solid #DDD6FE;width:72px;min-width:72px;text-align:center;font-size:11px;color:#7C3AED;font-weight:700;padding:6px 4px;';tht.innerHTML='รวม<br><span style="font-weight:400;font-size:10px;">/'+totalMax+'</span>';
@@ -6703,6 +6703,8 @@ function _calcRender(){
   var h='<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:2px solid #E2E8F0;flex-wrap:wrap;">'
     +'<button onclick="_calcClose()" style="width:34px;height:34px;border-radius:50%;border:1.5px solid #E2E8F0;background:#F8FAFC;cursor:pointer;font-size:16px;">✕</button>'
     +'<div style="flex:1;min-width:160px;"><div style="font-size:15px;font-weight:800;color:#0F172A;">🧮 คิดคะแนน · งานครั้งที่ '+c.num+' '+escapeHtml(c.hw.title||'')+'</div><div style="font-size:11px;color:#64748B;">'+escapeHtml(c.room)+' · '+tl+' · คะแนนเต็ม '+mx+'</div></div>'
+    +'<div style="display:flex;align-items:center;gap:5px;border:1.5px solid #E2E8F0;border-radius:10px;padding:5px 10px;background:#F8FAFC;"><span style="color:#94A3B8;font-size:13px;">🔍</span><input id="calc-search" value="'+escapeHtml(c.q||'')+'" oninput="_calcCtx.q=this.value;_calcFilter()" placeholder="ค้นหาชื่อ..." style="border:none;background:transparent;font-size:13px;width:100px;outline:none;font-family:Sarabun,sans-serif;"></div>'
+    +'<div style="display:flex;align-items:center;gap:5px;border:1.5px solid #E2E8F0;border-radius:10px;padding:5px 10px;background:#F8FAFC;"><span style="color:#94A3B8;font-size:13px;">#</span><input id="calc-search-no" value="'+escapeHtml(c.qn||'')+'" oninput="_calcCtx.qn=this.value;_calcFilter()" placeholder="เลขที่" inputmode="numeric" style="border:none;background:transparent;font-size:13px;width:56px;outline:none;font-family:Sarabun,sans-serif;"></div>'
     +'<span id="calc-status" style="font-size:11px;font-weight:600;"></span>'
     +'<button onclick="_calcSaveToGrid()" style="padding:9px 14px;background:#16A34A;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">💾 บันทึกลงตารางคะแนน</button></div>';
   h+='<div style="padding:10px 12px;background:#FAF5FF;border-bottom:1.5px solid #E9D5FF;">'
@@ -6722,14 +6724,25 @@ function _calcRender(){
     +'<th style="position:sticky;top:0;background:#F0FDF4;padding:6px;font-size:12px;color:#15803D;width:72px;">คะแนนงาน<div style="font-weight:400;">/'+mx+'</div></th></tr></thead><tbody>';
   stus.forEach(function(s){
     var t=_calcTot(s.id);
-    h+='<tr><td style="border-bottom:1px solid #E2E8F0;text-align:center;font-size:11px;color:#94A3B8;">'+stuNo(s)+'</td>'
+    h+='<tr class="calc-row" data-no="'+stuNo(s)+'" data-name="'+escapeHtml(s.name).toLowerCase()+'"><td style="border-bottom:1px solid #E2E8F0;text-align:center;font-size:11px;color:#94A3B8;">'+stuNo(s)+'</td>'
       +'<td style="border-bottom:1px solid #E2E8F0;padding:4px 10px;font-size:12px;font-weight:700;">'+escapeHtml(s.name)+'</td>'
       +c.parts.map(function(pt,i){var v=(c.raws[s.id]||[])[i];return '<td style="border-bottom:1px solid #E2E8F0;padding:1px;"><input class="calc-inp" data-sid="'+s.id+'" data-i="'+i+'" type="number" min="0" step="any" inputmode="decimal" value="'+(v===null||v===undefined?'':v)+'" oninput="_calcRaw(this)" style="width:100%;height:38px;border:none;text-align:center;font-size:14px;font-weight:700;outline:none;font-family:Sarabun,sans-serif;background:transparent;"></td>';}).join('')
       +'<td id="calc-t-'+s.id+'" style="border-bottom:1px solid #E2E8F0;text-align:center;font-weight:800;font-size:15px;color:#15803D;background:#F0FDF4;">'+(t===null?'-':t)+'</td></tr>';
   });
   h+='</tbody></table></div>';
   ov.innerHTML=h;
+  _calcFilter();
   ov.querySelectorAll('.calc-inp').forEach(function(inp){inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();var all=[].slice.call(document.querySelectorAll('#calc-ov .calc-inp'));var i=all.indexOf(this);if(i>=0&&i<all.length-1)all[i+1].focus();}};});
+}
+function _calcFilter(){
+  var c=_calcCtx;if(!c)return;
+  var kw=(c.q||'').toLowerCase().trim();
+  var nos=(c.qn||'').split(/[\s,]+/).filter(Boolean);
+  [].slice.call(document.querySelectorAll('#calc-ov .calc-row')).forEach(function(tr){
+    var okN=!kw||(tr.dataset.name||'').indexOf(kw)>=0;
+    var okNo=!nos.length||nos.indexOf(tr.dataset.no)>=0;
+    tr.style.display=(okN&&okNo)?'':'none';
+  });
 }
 function _calcRaw(inp){
   var c=_calcCtx,sid=inp.dataset.sid,i=parseInt(inp.dataset.i),pt=c.parts[i];
