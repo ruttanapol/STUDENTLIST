@@ -355,6 +355,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(79,1
 .scanner-wrap{border-radius:12px;overflow:hidden;border:2px dashed var(--blue);background:#000;min-height:200px;display:flex;align-items:center;justify-content:center;}
 .scan-ph{color:#aaa;font-size:14px;text-align:center;padding:20px;line-height:1.8;}
 #reader{width:100%;}
+#reader:empty{width:0;}
 .manual-row{display:flex;gap:8px;margin-top:12px;}
 .manual-row input{flex:1;margin:0;}
 .manual-suggest-box{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1.5px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:50;max-height:260px;overflow-y:auto;}
@@ -697,3 +698,7 @@ a[download]:active { transform:scale(0.96); }
 
 /* ===== TOPBAR TERM BADGE ===== */
 #topbar-term-badge:hover{background:rgba(255,255,255,0.28)!important;transform:scale(1.03);}
+
+/* ===== ช่องกรอกในหน้าตารางคะแนน / เครื่องคิดคะแนน (override input global ที่สูง 48px) ===== */
+#gs-ov input,#calc-ov input,#sf-ov input{min-height:0;box-shadow:none;}
+#gs-ov input:focus,#calc-ov input:focus{box-shadow:0 0 0 2px rgba(79,142,247,.25);}

@@ -468,7 +468,7 @@ async function loadFromSupabase() {
   const stuRes = {data: stuData}, hwRes = {data: hwData}, subRes = {data: subData}, setRes = {data: setData};
 
   DB.students = (stuRes.data || []).map(r => ({id: r.id, name: r.name, room: r.room, status: r.status||'active'}));
-  DB.homeworks = (hwRes.data || []).map(r => ({num: r.num, title: r.title, subject: r.subject||'', maxScore: r.max_score||100, deadline: r.deadline||'', fileUrl: r.file_url||'', fileName: r.file_name||'', room: r.room||'', term: r.term||1}));
+  DB.homeworks = (hwRes.data || []).map(r => ({num: r.num, title: r.title, subject: r.subject||'', maxScore: r.max_score||100, deadline: r.deadline||'', fileUrl: r.file_url||'', fileName: r.file_name||'', room: r.room||'', term: r.term||1, note: r.note||''}));
 
   const subs = {};
   // สร้าง map: (hw_num + room) → term เพื่อแยก submissions ต่างเทอม
@@ -673,7 +673,7 @@ async function reloadHomeworks() {
   const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : null;
   const data = await sbFetchAll('homeworks', q => tid ? q.eq('teacher_id', tid) : q);
   data.sort((a,b)=>(a.num||0)-(b.num||0));
-  DB.homeworks = (data||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1}));
+  DB.homeworks = (data||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:r.note||''}));
   // อัพเดต UI ทั้งหมด
   renderManage();
   renderDashboard();   // ← อัพเดต stat card งานทั้งหมด
@@ -761,13 +761,19 @@ async function sbDeleteStudent(id) {
 async function sbAddHomework(hw) {
   if(USE_SUPABASE) {
     const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
-    const {error}=await SB.from('homeworks').upsert({
+    const _row={
       num:hw.num,teacher_id:tid,room:hw.room||'',title:hw.title,
       subject:hw.subject||'',max_score:hw.maxScore||100,
       deadline:hw.deadline&&hw.deadline.trim()!==''?hw.deadline:null,
       file_url:hw.fileUrl||null,file_name:hw.fileName||null,
       term:hw.term||DB.currentTerm||1
-    },{onConflict:'num,teacher_id,room,term'});
+    };
+    if(hw.note!==undefined)_row.note=hw.note||null;
+    let {error}=await SB.from('homeworks').upsert(_row,{onConflict:'num,teacher_id,room,term'});
+    if(error&&_row.note!==undefined&&/note/i.test(error.message||'')){ // ฐานข้อมูลยังไม่มีคอลัมน์ note
+      delete _row.note;
+      ({error}=await SB.from('homeworks').upsert(_row,{onConflict:'num,teacher_id,room,term'}));
+    }
     if(error)throw error;
     await reloadHomeworks();
   } else {
@@ -811,12 +817,16 @@ async function sbRecordSubmission(sub) {
   if(USE_SUPABASE) {
     const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
     const _subTerm = sub.term || (DB.currentTerm||1);
+    const _old=await SB.from('submissions').select('*').eq('student_id',sub.sid).eq('hw_num',sub.hwNum).eq('room',sub.room||'').eq('teacher_id',tid).eq('term',_subTerm);
     await SB.from('submissions').delete().eq('student_id',sub.sid).eq('hw_num',sub.hwNum).eq('room',sub.room||'').eq('teacher_id',tid).eq('term',_subTerm);
     const {error} = await SB.from('submissions').insert({
       student_id: sub.sid, hw_num: sub.hwNum, hw_title: sub.hwTitle,
       room: sub.room, score: sub.score, max_score: sub.maxScore, teacher_id: tid, term: _subTerm
     });
-    if(error) throw error;
+    if(error){ // คืนค่าเดิมถ้าบันทึกใหม่ไม่สำเร็จ ไม่ให้คะแนนเดิมหาย
+      if(_old&&_old.data&&_old.data.length){try{await SB.from('submissions').insert(_old.data.map(function(r){var c=Object.assign({},r);delete c.id;return c;}));}catch(e2){}}
+      throw error;
+    }
     if(!sub.noReload){await reloadSubmissions();renderDashboard();}
   } else {
     const key = subKey(sub.sid, sub.hwNum, sub.room, sub.term||1);
@@ -1984,7 +1994,7 @@ async function loginStudent(){
     try{const nr=await SB.from('settings').select('value').eq('key','hw_notes_'+tid).maybeSingle();_notes=(nr&&nr.data&&nr.data.value)||{};}catch(e){}
     const stuDB={
       student:{id:stuData.id,name:stuData.name,room:stuData.room},
-      homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:_notes[_hwNoteKey(r.room||'',r.term||1,r.num)]||''})),
+      homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:r.note||_notes[_hwNoteKey(r.room||'',r.term||1,r.num)]||''})),
       submissions:{}
     };
     (subData||[]).forEach(r=>{
@@ -2200,14 +2210,15 @@ async function refreshStudentView(){
   // อัพเดต homeworks
   _currentStuDB.homeworks = (hwRes.data||[]).map(r=>({
     num:r.num, title:r.title, subject:r.subject||'', maxScore:r.max_score||100,
-    deadline:r.deadline||'', fileUrl:r.file_url||'', fileName:r.file_name||'', room:r.room||'', term:r.term||1, note:_nts[_hwNoteKey(r.room||'',r.term||1,r.num)]||''
+    deadline:r.deadline||'', fileUrl:r.file_url||'', fileName:r.file_name||'', room:r.room||'', term:r.term||1, note:r.note||_nts[_hwNoteKey(r.room||'',r.term||1,r.num)]||''
   }));
 
   // อัพเดต submissions
   const subs = {};
   (subRes.data||[]).forEach(r => {
-    subs[subKey(r.student_id,r.hw_num,r.room,(DB.homeworks||[]).find(h=>h.num===r.hw_num&&(h.room||'')===(r.room||''))?.term||1)] = {
-      sid:r.student_id, hwNum:r.hw_num, hwTitle:r.hw_title,
+    const _rt=r.term||1;
+    subs[subKey(r.student_id,r.hw_num,r.room,_rt)] = {
+      sid:r.student_id, hwNum:r.hw_num, hwTitle:r.hw_title, term:_rt,
       room:r.room, score: r.score !== null && r.score !== undefined ? Number(r.score) : null, maxScore:r.max_score||100,
       ts:r.submitted_at ? new Date(r.submitted_at).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : ''
     };
@@ -2369,7 +2380,7 @@ async function recordScan(sid, scoreOverride){
   const stu=DB.students.find(s=>s.id===sid);
   // ใช้คะแนนเต็มจากข้อมูลชิ้นงานจริง (ตรงห้อง+เลขที่งาน) เป็นหลักเสมอ ไม่เชื่อค่าที่ค้างอยู่ในฟอร์ม/localStorage
   // เพราะ "เลขที่งาน" ซ้ำกันได้ข้ามห้อง ค่าเต็มที่ค้างมาจากห้องอื่นอาจไม่ตรงกับชิ้นงานจริงที่กำลังตรวจ
-  const hwRecord = stu ? (DB.homeworks.find(h=>h.num===hwNum && h.room===stu.room && (h.term||1)===(DB.currentTerm||1)) || DB.homeworks.find(h=>h.num===hwNum && h.room===stu.room)) : null;
+  const hwRecord = stu ? (DB.homeworks.find(h=>h.num===hwNum && h.room===stu.room && (h.term||1)===(DB.currentTerm||1))) : null;
   const maxScore = hwRecord ? (hwRecord.maxScore||100) : formMaxScore;
   const _scanTerm = hwRecord ? (hwRecord.term||1) : (DB.currentTerm||1);
   const key=subKey(sid,hwNum,stu?stu.room:'',_scanTerm);
@@ -2383,6 +2394,14 @@ async function recordScan(sid, scoreOverride){
     item.innerHTML=`<div class="log-main"><div>รหัส <b>${sid}</b></div><div class="log-sub">ไม่พบในระบบ</div></div><span class="badge b-err">ไม่พบ</span>`;
     log.prepend(item);
     toast('ไม่พบรหัส '+sid,'err');
+  } else if(stu.status&&stu.status!=='active'){
+    item.innerHTML=`<div class="log-main"><div style="font-weight:700;">${escapeHtml(stu.name)}</div><div class="log-sub">สถานะ: ${(STU_ST_LABEL&&STU_ST_LABEL[stu.status])||escapeHtml(stu.status)} — ไม่บันทึกคะแนน</div></div><span class="badge b-err">งดบันทึก</span>`;
+    log.prepend(item);
+    toast(stu.name+' สถานะ '+((STU_ST_LABEL&&STU_ST_LABEL[stu.status])||stu.status)+' ไม่บันทึกคะแนน','warn');
+  } else if(!hwRecord){
+    item.innerHTML=`<div class="log-main"><div style="font-weight:700;">${escapeHtml(stu.name)} <span class="room-pill">${escapeHtml(stu.room)}</span></div><div class="log-sub">ห้องนี้ไม่มีงานครั้งที่ ${hwNum} ในเทอม ${DB.currentTerm||1} — สร้างงานในหน้า จัดการข้อมูล → งาน ก่อน</div></div><span class="badge b-err">ไม่มีงาน</span>`;
+    log.prepend(item);
+    toast(stu.room+' ไม่มีงานครั้งที่ '+hwNum+' ในเทอมนี้ — ไม่บันทึก','err');
   } else if(score!==null&&!isNaN(score)&&score>maxScore){
     // กันคะแนนเกินคะแนนเต็ม (เช่น 19/18) ซึ่งเกิดจากพิมพ์ผิดหรือคะแนนเต็มที่ใช้ตอนกรอกไม่ตรงกับชิ้นงานจริง
     item.innerHTML=`<div class="log-main"><div style="font-weight:700;">${escapeHtml(stu.name)}</div><div class="log-sub">คะแนน ${score} เกินคะแนนเต็ม ${maxScore} ของชิ้นที่ ${hwNum}</div></div><span class="badge b-err">เกินคะแนนเต็ม</span>`;
@@ -2585,8 +2604,9 @@ function showScanSuccessPopup(stuName,hwNum,hwTitle,score,maxScore){
   if(score!==null&&score!==undefined){scoreEl.textContent=`คะแนน: ${score} / ${maxScore}`;scoreEl.style.display='';}
   else{scoreEl.textContent='';scoreEl.style.display='none';}
   document.getElementById('scan-success-overlay').classList.add('on');
+  clearTimeout(window._scanPopupTm);window._scanPopupTm=setTimeout(closeScanSuccess,1800); // ปิดเองเพื่อสแกนคนถัดไปได้ทันที
 }
-function closeScanSuccess(){document.getElementById('scan-success-overlay').classList.remove('on');}
+function closeScanSuccess(){clearTimeout(window._scanPopupTm);document.getElementById('scan-success-overlay').classList.remove('on');}
 
 function stopScan(){
   if(qr){
@@ -3026,12 +3046,13 @@ async function addHW(){const num=parseInt(document.getElementById('n-hwnum').val
 async function delHW(num,room){room=(room!==undefined)?room:_hwRoom;const h=_hwFind(x=>x.num===num&&x.room===room);if(!confirm('ลบงานครั้งที่ '+num+' ['+room+']'+(h?' — '+h.title:'')+'?'))return;showActionPopup('กำลังลบชิ้นงาน','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');try{await sbDeleteHomework(num,room,DB.currentTerm||1);actionPopupDone('ลบชิ้นงานแล้ว','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');renderManage();}catch(e){actionPopupError('ลบไม่สำเร็จ: '+e.message);}}
 
 async function clearScans(){
-  if(!confirm('ล้างข้อมูลการส่งงานทั้งหมด?'))return;
+  if(!confirm('ล้างข้อมูลการส่งงาน/คะแนนทั้งหมด ('+Object.keys(DB.submissions||{}).length+' รายการ ทั้งเทอม 1 และ 2 ทุกห้อง)?\n\nลบแล้วกู้คืนไม่ได้'))return;
   showActionPopup('กำลังล้างข้อมูล','ข้อมูลการส่งงานทั้งหมด','delete');
   if(USE_SUPABASE){
     const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
     let delQ = SB.from('submissions').delete();
-    if(tid) delQ=delQ.eq('teacher_id',tid); else delQ=delQ.neq('id','00000000-0000-0000-0000-000000000000');
+    if(!tid){toast('ไม่พบบัญชีครู ยกเลิกการล้างข้อมูล','err');return;}
+    delQ=delQ.eq('teacher_id',tid);
     const {error}=await delQ;
     if(error){toast('ล้างไม่สำเร็จ: '+error.message,'err');return;}
     await reloadSubmissions();
@@ -3048,8 +3069,8 @@ async function clearAllStudents(){
     const tid2 = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
     let dq1 = SB.from('submissions').delete();
     let dq2 = SB.from('students').delete();
-    if(tid2){dq1=dq1.eq('teacher_id',tid2);dq2=dq2.eq('teacher_id',tid2);}
-    else{dq1=dq1.neq('id','00000000-0000-0000-0000-000000000000');dq2=dq2.neq('id','');}
+    if(!tid2){toast('ไม่พบบัญชีครู ยกเลิกการลบ','err');return;}
+    dq1=dq1.eq('teacher_id',tid2);dq2=dq2.eq('teacher_id',tid2);
     await dq1;
     const {error}=await dq2;
     if(error){toast('ลบไม่สำเร็จ: '+error.message,'err');return;}
@@ -3447,7 +3468,7 @@ function openEditHW(num){
   if(subj)subj.value=h.subject||'';
   if(document.getElementById('n-hwdeadline'))document.getElementById('n-hwdeadline').value=h.deadline||'';
   _ensureHWNoteField();
-  const _nf=document.getElementById('n-hwnote');if(_nf)_nf.value=(DB.hwNotes||{})[_hwNoteKey(h.room||_hwRoom,h.term||DB.currentTerm||1,h.num)]||'';
+  const _nf=document.getElementById('n-hwnote');if(_nf)_nf.value=h.note||(DB.hwNotes||{})[_hwNoteKey(h.room||_hwRoom,h.term||DB.currentTerm||1,h.num)]||'';
   switchManageTab('homework',document.querySelectorAll('.mtab')[3]);
   updateHWFormBanner();
   const _t=document.getElementById('n-hwtitle');
@@ -3545,7 +3566,7 @@ async function saveOneStudentScore(num){
   const row=document.querySelector(`.ssm-row[data-num="${num}"]`);
   const input=row?.querySelector('.ssm-score-input');
   if(!input)return;
-  const hw=DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room)&&(h.term||1)===(DB.currentTerm||1))||DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room));
+  const hw=DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room)&&(h.term||1)===(DB.currentTerm||1));
   if(!hw){toast('ไม่พบชิ้นงานนี้','err');return;}
   const raw=input.value.trim();
   if(raw!==''){
@@ -3570,7 +3591,7 @@ async function clearOneStudentScore(num){
   try{
     if(USE_SUPABASE&&SB){
       const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';
-      const _hwTerm=(DB.homeworks||[]).find(h=>h.num===num&&(h.room||'')===(s.room||''))?.term||1;
+      const _hwTerm=DB.currentTerm||1;
       const{error}=await SB.from('submissions').delete().eq('student_id',s.id).eq('hw_num',num).eq('room',s.room||'').eq('teacher_id',tid).eq('term',_hwTerm);
       if(error)throw error;
       await reloadSubmissions();
@@ -3601,7 +3622,7 @@ async function saveAllStudentScores(){
   for(const row of changed){
     const num=parseInt(row.dataset.num);
     const input=row.querySelector('.ssm-score-input');
-    const hw=DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room)&&(h.term||1)===(DB.currentTerm||1))||DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room));
+    const hw=DB.homeworks.find(h=>h.num===num&&(!h.room||h.room===s.room)&&(h.term||1)===(DB.currentTerm||1));
     if(!hw){fail++;continue;}
     const raw=input.value.trim();
     if(raw!==''){
@@ -4919,8 +4940,9 @@ async function saveHWWithFile() {
 
   try {
     if(renaming) await sbRenameHomework(editing.num, num, room, DB.currentTerm||1, title);
-    await sbAddHomework({num, title, subject, maxScore, deadline, fileUrl, fileName, room});
-    await _hwSaveNote(room,DB.currentTerm||1,num,(document.getElementById('n-hwnote')?.value||'').trim(),editing?editing.num:num);
+    const _noteVal=(document.getElementById('n-hwnote')?.value||'').trim();
+    await sbAddHomework({num, title, subject, maxScore, deadline, fileUrl, fileName, room, note:_noteVal});
+    await _hwSaveNote(room,DB.currentTerm||1,num,_noteVal,editing?editing.num:num);
     updateHWFilePreview(num);
     resetHWForm();
     setTimeout(() => actionPopupDone('บันทึกงานแล้ว ✅','ครั้งที่ '+num+': '+title,'add'), 100);
@@ -6601,7 +6623,7 @@ function _gsRender(){
   thr.appendChild(th0);thr.appendChild(th1);
   hws.forEach(function(h){
     var th=document.createElement('th');th.style.cssText='background:#EFF6FF;border-bottom:2px solid #BFDBFE;border-right:1px solid #BFDBFE;width:'+CW+'px;min-width:'+CW+'px;padding:0;';
-    th.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;padding:5px 3px;gap:2px;"><div style="font-size:11px;font-weight:800;color:#1E40AF;">งาน '+h.num+'</div><div style="font-size:10px;font-weight:700;color:#7C3AED;background:#EDE9FE;border-radius:6px;padding:1px 6px;">เต็ม '+(h.maxScore||100)+'</div><div title="'+String(h.title||'').replace(/"/g,'&quot;')+'" style="font-size:10px;line-height:1.25;color:#475569;max-width:72px;white-space:normal;word-break:break-word;text-align:center;">'+h.title+'</div><div style="display:flex;gap:3px;align-items:center;"><input id="gsfi_'+h.num+'" type="number" min="0" max="'+(h.maxScore||100)+'" placeholder="'+(h.maxScore||100)+'" style="width:34px;height:20px;border:1.5px solid #BFDBFE;border-radius:5px;text-align:center;font-size:10px;font-family:Sarabun,sans-serif;"><button onclick="_gsColFill('+h.num+','+(h.maxScore||100)+')" style="padding:2px 5px;background:#2563EB;color:#fff;border:none;border-radius:5px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">ทั้งหมด</button></div><button onclick="_gsOpenCalc('+h.num+',\''+(h.room||room)+'\','+(h.term||1)+')" title="คิดคะแนนจากคะแนนดิบ" style="padding:2px 6px;background:#F5F3FF;color:#6D28D9;border:1.5px solid #DDD6FE;border-radius:6px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">🧮 คิดคะแนน</button></div>';
+    th.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;padding:5px 3px;gap:2px;"><div style="font-size:11px;font-weight:800;color:#1E40AF;">งาน '+h.num+'</div><div style="font-size:10px;font-weight:700;color:#7C3AED;background:#EDE9FE;border-radius:6px;padding:1px 6px;">เต็ม '+(h.maxScore||100)+'</div><div title="'+String(h.title||'').replace(/"/g,'&quot;')+'" style="font-size:10px;line-height:1.25;color:#475569;max-width:72px;white-space:normal;word-break:break-word;text-align:center;">'+h.title+'</div><div style="display:flex;gap:3px;align-items:center;"><input id="gsfi_'+h.num+'" type="number" min="0" max="'+(h.maxScore||100)+'" placeholder="'+(h.maxScore||100)+'" style="width:38px;height:22px;min-height:0;padding:0;border:1.5px solid #BFDBFE;border-radius:5px;text-align:center;font-size:11px;font-family:Sarabun,sans-serif;"><button onclick="_gsColFill('+h.num+','+(h.maxScore||100)+')" style="padding:2px 5px;background:#2563EB;color:#fff;border:none;border-radius:5px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">ทั้งหมด</button></div><button onclick="_gsOpenCalc('+h.num+',\''+(h.room||room)+'\','+(h.term||1)+')" title="คิดคะแนนจากคะแนนดิบ" style="padding:2px 6px;background:#F5F3FF;color:#6D28D9;border:1.5px solid #DDD6FE;border-radius:6px;font-size:9px;cursor:pointer;font-family:Sarabun,sans-serif;font-weight:700;">🧮 คิดคะแนน</button></div>';
     thr.appendChild(th);
   });
   var tht=document.createElement('th');tht.style.cssText='background:#FAF5FF;border-bottom:2px solid #DDD6FE;width:72px;min-width:72px;text-align:center;font-size:11px;color:#7C3AED;font-weight:700;padding:6px 4px;';tht.innerHTML='รวม<br><span style="font-weight:400;font-size:10px;">/'+totalMax+'</span>';
@@ -6756,7 +6778,7 @@ function _calcRender(){
     var t=_calcTot(s.id);
     h+='<tr class="calc-row" data-no="'+stuNo(s)+'" data-name="'+escapeHtml(s.name).toLowerCase()+'"><td style="border-bottom:1px solid #E2E8F0;text-align:center;font-size:11px;color:#94A3B8;">'+stuNo(s)+'</td>'
       +'<td style="border-bottom:1px solid #E2E8F0;padding:4px 10px;font-size:12px;font-weight:700;">'+escapeHtml(s.name)+'</td>'
-      +c.parts.map(function(pt,i){var v=(c.raws[s.id]||[])[i];return '<td style="border-bottom:1px solid #E2E8F0;padding:1px;"><input class="calc-inp" data-sid="'+s.id+'" data-i="'+i+'" type="number" min="0" step="any" inputmode="decimal" value="'+(v===null||v===undefined?'':v)+'" oninput="_calcRaw(this)" style="width:100%;height:38px;border:none;text-align:center;font-size:14px;font-weight:700;outline:none;font-family:Sarabun,sans-serif;background:transparent;"></td>';}).join('')
+      +c.parts.map(function(pt,i){var v=(c.raws[s.id]||[])[i];return '<td style="border-bottom:1px solid #E2E8F0;padding:1px;"><input class="calc-inp" data-sid="'+s.id+'" data-i="'+i+'" type="number" min="0" step="any" inputmode="decimal" value="'+(v===null||v===undefined?'':v)+'" oninput="_calcRaw(this)" style="display:block;width:100%;max-width:110px;margin:4px auto;height:38px;min-height:0;border:1.5px solid #CBD5E1;border-radius:8px;text-align:center;font-size:14px;font-weight:700;font-family:Sarabun,sans-serif;background:#fff;padding:0 6px;"></td>';}).join('')
       +'<td id="calc-t-'+s.id+'" style="border-bottom:1px solid #E2E8F0;text-align:center;font-weight:800;font-size:15px;color:#15803D;background:#F0FDF4;">'+(t===null?'-':t)+'</td></tr>';
   });
   h+='</tbody></table></div>';
@@ -6912,7 +6934,7 @@ function _sfCopy(){var cards=[].slice.call(document.querySelectorAll('#sf-list >
 
 
 var _stuStatusMap={'active':'✅ ปกติ','withdrawn':'⛔ ลาออก','transferred':'🔄 ย้ายออก','leave':'💤 ลาพัก'};
-async function updateStudentStatus(sid,ns){var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;s.status=ns;if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';try{await SB.from('students').update({status:ns}).eq('id',sid).eq('teacher_id',tid);toast('อัพเดต '+s.name+' ✅');}catch(e){toast('ไม่สำเร็จ','err');}}if(typeof _gsRender==='function')_gsRender();try{renderManage();var _rt=document.getElementById('room-stu-modal-title'),_rm=document.getElementById('room-stu-modal');if(_rt&&_rm&&_rm.style.display!=='none'){var _rn=_rt.textContent.replace('🏫 ','');document.getElementById('room-stu-modal-count').textContent=_roomCountTxt(_rn);filterRoomModal();}}catch(e){}}
+async function updateStudentStatus(sid,ns){var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;s.status=ns;if(USE_SUPABASE){const tid=CURRENT_TEACHER?CURRENT_TEACHER.id:'';const _old=s._oldStatus;try{const _r=await SB.from('students').update({status:ns}).eq('id',sid).eq('teacher_id',tid);if(_r.error)throw _r.error;toast('อัพเดต '+s.name+' ✅');}catch(e){toast('บันทึกสถานะไม่สำเร็จ: '+(e.message||e),'err');}}if(typeof _gsRender==='function')_gsRender();try{renderManage();var _rt=document.getElementById('room-stu-modal-title'),_rm=document.getElementById('room-stu-modal');if(_rt&&_rm&&_rm.style.display!=='none'){var _rn=_rt.textContent.replace('🏫 ','');document.getElementById('room-stu-modal-count').textContent=_roomCountTxt(_rn);filterRoomModal();}}catch(e){}}
 function openStatusMenu(sid){var ex=document.getElementById('_smov');if(ex)ex.remove();var s=DB.students.find(function(x){return x.id===sid;});if(!s)return;var ov=document.createElement('div');ov.id='_smov';ov.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;';var box=document.createElement('div');box.style.cssText='background:#fff;border-radius:18px;padding:20px;min-width:240px;max-width:300px;width:100%;font-family:Sarabun,sans-serif;';var ti=document.createElement('div');ti.style.cssText='font-size:15px;font-weight:800;color:#0F172A;margin-bottom:12px;';ti.textContent='สถานะ: '+s.name;box.appendChild(ti);[['active','✅ ปกติ','#DCFCE7','#15803D'],['leave','💤 ลาพัก','#FEF3C7','#B45309'],['transferred','🔄 ย้ายออก','#DBEAFE','#1D4ED8'],['withdrawn','⛔ ลาออก','#FEE2E2','#DC2626']].forEach(function(opt){var btn=document.createElement('button');btn.style.cssText='width:100%;padding:10px 14px;margin-bottom:8px;border:'+(s.status===opt[0]?'2.5px solid '+opt[3]:'1.5px solid transparent')+';border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;background:'+opt[2]+';color:'+opt[3]+';text-align:left;';btn.textContent=opt[1];btn.onclick=function(){updateStudentStatus(sid,opt[0]);ov.remove();};box.appendChild(btn);});var cx=document.createElement('button');cx.style.cssText='width:100%;padding:10px;border:none;border-radius:10px;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;background:#F1F5F9;color:#64748B;font-weight:600;';cx.textContent='ยกเลิก';cx.onclick=function(){ov.remove();};box.appendChild(cx);ov.appendChild(box);ov.onclick=function(e){if(e.target===ov)ov.remove();};document.body.appendChild(ov);}
 
 
@@ -8981,7 +9003,7 @@ function exportAttendanceExcel() {
   const ws = XLSX.utils.aoa_to_sheet(ws_data);
   ws['!cols'] = [{wch:6},{wch:14},{wch:28},{wch:10},{wch:12}];
   ws['!merges'] = [{s:{r:0,c:0},e:{r:0,c:4}}];
-  XLSX.utils.book_append_sheet(wb, ws, room);
+  XLSX.utils.book_append_sheet(wb, ws, String(room).replace(/[:\\\/?*\[\]]/g,'-').slice(0,31));
   XLSX.writeFile(wb, `เช็คชื่อ_${room}_${(document.getElementById('att-date')?.value||'').replace(/-/g,'')}.xlsx`);
   toast('✅ Export Excel เช็คชื่อสำเร็จ');
 }
@@ -9219,6 +9241,7 @@ function checkFeatureGate(key, label, requiresPremium = true) {
 // ╚══════════════════════════════════════════════════════╝
 
 function showSASection(id, btn) {
+  if(id==='api'&&typeof _loadApiKeyStatus==='function')_loadApiKeyStatus();
   // Hide all sections
   document.querySelectorAll('.sa-section').forEach(s => s.style.display = 'none');
   // Show target
@@ -9581,4 +9604,80 @@ async function clearAttendanceData() {
   } finally {
     if(btn) { btn.disabled = false; btn.textContent = '🗑️ ล้างข้อมูลเช็คชื่อ'; }
   }
+}
+
+// ============================================================
+//  [Ver6.8] ฟังก์ชันที่ปุ่มใน index.html เรียกแต่เดิมยังไม่มี
+// ============================================================
+function toggleApiKeyVisibility(){
+  var el=document.getElementById('sa-anthropic-key'),b=document.getElementById('api-key-toggle');
+  if(!el)return;
+  if(el.type==='password'){el.type='text';if(b)b.textContent='ซ่อน';}
+  else{el.type='password';if(b)b.textContent='แสดง';}
+}
+async function _loadApiKeyStatus(){
+  var st=document.getElementById('sa-api-key-status');
+  if(!st||!SB)return;
+  try{
+    var r=await SB.from('settings').select('value').eq('key','anthropic_key').maybeSingle();
+    var has=!!(r&&r.data&&r.data.value);
+    st.style.color=has?'#16A34A':'var(--text3)';
+    st.textContent=has?'✅ ตั้งค่าคีย์แล้ว (ซ่อนไว้ — กรอกใหม่เพื่อเปลี่ยน)':'ยังไม่ได้ตั้งค่า';
+  }catch(e){st.textContent='';}
+}
+async function saveAnthropicKey(){
+  var el=document.getElementById('sa-anthropic-key'),st=document.getElementById('sa-api-key-status');
+  var v=el?el.value.trim():'';
+  if(!v){toast('กรุณากรอก API Key','warn');return;}
+  if(v.indexOf('sk-ant-')!==0){toast('รูปแบบคีย์ไม่ถูกต้อง (ต้องขึ้นต้นด้วย sk-ant-)','warn');return;}
+  if(!USE_SUPABASE||!SB){toast('ต้องเชื่อมต่อ Supabase','err');return;}
+  try{
+    var r=await SB.from('settings').upsert({key:'anthropic_key',value:v},{onConflict:'key'});
+    if(r.error)throw r.error;
+    ANTHROPIC_KEY=v;el.value='';
+    if(st){st.style.color='#16A34A';st.textContent='✅ บันทึกคีย์แล้ว';}
+    toast('บันทึก API Key แล้ว ✅');
+  }catch(e){toast('บันทึกไม่สำเร็จ: '+e.message,'err');}
+}
+async function changeSuperAdminPw(){
+  var a=document.getElementById('new-sa-pw'),b=document.getElementById('new-sa-pw2'),err=document.getElementById('sa-pw-err');
+  var p1=a?a.value:'',p2=b?b.value:'';
+  if(err)err.textContent='';
+  if(p1.length<6){if(err)err.textContent='รหัสผ่านอย่างน้อย 6 ตัวอักษร';return;}
+  if(p1!==p2){if(err)err.textContent='รหัสผ่านสองช่องไม่ตรงกัน';return;}
+  if(!confirm('เปลี่ยนรหัสผ่าน Super Admin?'))return;
+  try{
+    var r=await SB.auth.updateUser({password:p1});
+    if(r.error)throw r.error;
+    a.value='';b.value='';
+    toast('เปลี่ยนรหัสผ่านแล้ว ✅');
+  }catch(e){if(err)err.textContent='เปลี่ยนไม่สำเร็จ: '+e.message;}
+}
+var _scTestOn=false;
+function testScannerConnection(){
+  if(_scTestOn)return;
+  _scTestOn=true;
+  var dot=document.getElementById('scanner-dot'),tx=document.getElementById('scanner-status-text'),sub=document.getElementById('scanner-last-scan');
+  function set(cls,t,s){if(dot)dot.className='scanner-dot '+cls;if(tx)tx.textContent=t;if(sub)sub.textContent=s;}
+  set('scanner-dot-active','กำลังทดสอบ…','สแกนบาร์โค้ดอะไรก็ได้ภายใน 10 วินาที');
+  var buf='',last=0,fast=0,done=false;
+  function finish(ok,msg){
+    if(done)return;done=true;_scTestOn=false;
+    document.removeEventListener('keydown',onKey,true);clearTimeout(tm);
+    if(ok)set('scanner-dot-scanning','สแกนเนอร์พร้อมใช้งาน ✅',msg);
+    else set('scanner-dot-idle','ไม่พบสัญญาณสแกนเนอร์',msg);
+  }
+  function onKey(e){
+    var now=Date.now();
+    if(e.key==='Enter'){
+      if(buf.length>=4&&fast>=3){e.preventDefault();e.stopPropagation();finish(true,'อ่านได้: '+buf.slice(0,20));}
+      buf='';fast=0;return;
+    }
+    if(e.key.length!==1)return;
+    if(last&&now-last<60)fast++;
+    buf+=e.key;last=now;
+    if(buf.length>=4&&fast>=3){e.preventDefault();}
+  }
+  document.addEventListener('keydown',onKey,true);
+  var tm=setTimeout(function(){finish(false,'ลองเสียบ USB/เปิด Bluetooth ใหม่ แล้วกดทดสอบอีกครั้ง (หรือใช้กล้องมือถือสแกนแทน)');},10000);
 }
