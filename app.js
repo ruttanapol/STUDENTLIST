@@ -5315,9 +5315,7 @@ function showUpgradeModal(reason) {
     ['🏫','ห้องเรียนและนักเรียนไม่จำกัด'],
     ['📝','ชิ้นงานไม่จำกัด'],
     ['📊','Export Excel + PDF ครบชุด'],
-    ['🤖','AI สรุปรายงานห้องเรียน (เร็วๆ นี้)'],
-    ['📄','รายงานผู้ปกครองอัตโนมัติ (เร็วๆ นี้)'],
-    ['📐','Template คำนวณเกรดรายเทอม (เร็วๆ นี้)'],
+    ['✅','บันทึกและพิมพ์ตารางเช็คชื่อ'],
   ];
   modal.innerHTML = `
     <div style="background:#fff;border-radius:24px;padding:28px 24px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
@@ -5418,6 +5416,7 @@ function openSetPlan(tid, currentPlan) {
   selectPlanOption(currentPlan || 'free');
   // set expiry date
   const expDate = teacher && teacher.plan_expires_at ? teacher.plan_expires_at.slice(0,10) : '';
+  window._setPlanBase = (teacher && teacher.plan_expires_at) ? new Date(teacher.plan_expires_at) : null;
   document.getElementById('set-plan-expiry-date').value = expDate;
   // show/hide expiry row
   document.getElementById('set-plan-expiry-row').style.display = (currentPlan === 'premium') ? '' : 'none';
@@ -5425,6 +5424,17 @@ function openSetPlan(tid, currentPlan) {
   const errEl = document.getElementById('set-plan-error');
   if(errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
   document.getElementById('set-plan-modal').style.display = 'flex';
+}
+
+// ปุ่มลัด: นับจากวันนี้ (หรือจากวันหมดอายุเดิมถ้ายังไม่หมด) แล้วเลือก Premium ให้เลย
+function setPlanQuick(days) {
+  selectPlanOption('premium');
+  const inp = document.getElementById('set-plan-expiry-date');
+  let base = new Date();
+  if(window._setPlanBase && window._setPlanBase > base) base = new Date(window._setPlanBase.getTime()); // ต่อจากวันหมดอายุเดิมที่ยังไม่หมด
+  base.setDate(base.getDate() + days);
+  const p = n => String(n).padStart(2,'0');
+  if(inp) inp.value = base.getFullYear() + '-' + p(base.getMonth()+1) + '-' + p(base.getDate());
 }
 
 function closeSetPlanModal() {
