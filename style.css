@@ -703,3 +703,16 @@ a[download]:active { transform:scale(0.96); }
 #gs-ov input,#calc-ov input,#sf-ov input{min-height:0;box-shadow:none;}
 #gs-ov input:focus,#calc-ov input:focus{box-shadow:0 0 0 2px rgba(79,142,247,.25);}
 #stats-grid{margin-bottom:10px;}
+
+/* ===== มือถือ: หัวแดชบอร์ดครู + แถบล่างคงที่ ===== */
+@media(max-width:1023px){
+  #s-admin > .topbar{flex-wrap:wrap;gap:10px 10px;}
+  #s-admin > .topbar > .tb-left{flex:1 1 100%;min-width:0;}
+  #s-admin > .topbar > .tb-left > div:nth-child(2){min-width:0;flex:1 1 auto;}
+  #s-admin .tb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #s-admin .tb-role{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #s-admin > .topbar > div:last-child{flex:1 1 100%;justify-content:flex-end;}
+  #s-admin #topbar-term-badge{flex:1 1 auto;justify-content:center;white-space:nowrap;}
+  #s-admin #topbar-term-badge span{white-space:nowrap;}
+  #s-admin .bnav{position:fixed;left:0;right:0;bottom:0;z-index:50;}
+}
