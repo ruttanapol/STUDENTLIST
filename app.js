@@ -6630,7 +6630,7 @@ function _gsRender(){
       inp.onkeydown=function(e){if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();var all=[].slice.call(document.querySelectorAll('#gs-tbl .gs-score-inp'));var idx=all.indexOf(this);if(idx>=0&&idx<all.length-1)all[idx+1].focus();}};
       td.appendChild(inp);tr.appendChild(td);
     });
-    var tdt=document.createElement('td');tdt.id='gstot_'+s.id;tdt.style.cssText='border-bottom:1px solid #DDD6FE;width:72px;min-width:72px;text-align:center;font-weight:700;font-size:13px;color:#7C3AED;background:#FAF5FF;vertical-align:middle;padding:4px;';tdt.textContent=rowTotal+'/'+totalMax;
+    var tdt=document.createElement('td');tdt.id='gstot_'+s.id;tdt.style.cssText='border-bottom:1px solid #DDD6FE;width:72px;min-width:72px;text-align:center;font-weight:700;font-size:13px;color:#7C3AED;background:#FAF5FF;vertical-align:middle;padding:4px;';rowTotal=_gsRoundTot(rowTotal);tdt.textContent=rowTotal+'/'+totalMax;
     var _gp=totalMax>0?Math.round(rowTotal/totalMax*100):0;
     var _gv=totalMax>=100?calcGrade(_gp):'—';var _gC=totalMax>=100?gradeColor(calcGrade(_gp)):'#94A3B8';var _gB=totalMax>=100?gradeBg(calcGrade(_gp)):'#F1F5F9';
     var _tg=document.createElement('td');_tg.id='gsgrade_'+s.id;
@@ -6652,6 +6652,8 @@ function _gsFilterRows(q){
     tr.style.display=(okName&&okNo)?'':'none';
   });
 }
+// ปัดคะแนนรวมของทุกช่อง: เศษ 0.5 ขึ้นไปปัดขึ้น (กัน error ทศนิยม เช่น 31.499999999)
+function _gsRoundTot(x){return Math.floor(Number(x)+0.5+1e-9);}
 function _gsUpdateTot(sid){
   var room=_gsRoom;var hws=termHWs().filter(function(h){return !h.room||h.room===room;});
   var totalMax=hws.reduce(function(s,h){return s+(h.maxScore||100);},0);var total=0;
@@ -6659,7 +6661,7 @@ function _gsUpdateTot(sid){
     var inp=document.querySelector('#gs-tbl input[data-sid="'+sid+'"][data-hwnum="'+h.num+'"]');
     if(inp&&inp.value!=='')total+=parseFloat(inp.value)||0;
   });
-  var el=document.getElementById('gstot_'+sid);if(el)el.textContent=total+'/'+totalMax;
+  total=_gsRoundTot(total);var el=document.getElementById('gstot_'+sid);if(el)el.textContent=total+'/'+totalMax;
   var eg=document.getElementById('gsgrade_'+sid);
   if(eg){if(totalMax>=100){var _p=totalMax>0?Math.round(total/totalMax*100):0;var _gv=calcGrade(_p);eg.textContent=_gv;eg.style.color=gradeColor(_gv);eg.style.background=gradeBg(_gv);}else{eg.textContent='—';eg.style.color='#94A3B8';eg.style.background='#F1F5F9';}}
 }
