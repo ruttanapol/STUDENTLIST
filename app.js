@@ -5437,6 +5437,14 @@ function setPlanQuick(days) {
   if(inp) inp.value = base.getFullYear() + '-' + p(base.getMonth()+1) + '-' + p(base.getDate());
 }
 
+function setPlanLifetime() {
+  selectPlanOption('premium');
+  const inp = document.getElementById('set-plan-expiry-date');
+  if(inp) inp.value = '';
+  window._setPlanBase = null;
+  toast2('ตลอดชีพ = ไม่มีวันหมดอายุ กด "บันทึก Plan" เพื่อยืนยัน','ok');
+}
+
 function closeSetPlanModal() {
   document.getElementById('set-plan-modal').style.display = 'none';
 }
