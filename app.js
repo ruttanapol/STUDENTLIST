@@ -2140,6 +2140,7 @@ function stuTeacherCardRender(){
     :'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:var(--blue-light,#DBEAFE);color:var(--blue-dark,#1D4ED8);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.45)+'px;flex:none;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
   // ตัดบรรทัดที่ช่องว่างแรก (ชื่อ / นามสกุล) ไม่ใช้ ...
   var parts=tn.trim().split(/\s+/),first=parts.shift()||'',rest=parts.join(' ');
+  box.style.cursor='pointer';box.onclick=stuTeacherPopup;
   box.innerHTML=tp+'<div style="font-size:11px;color:var(--text3);">ครูผู้สอน</div><div style="font-size:12px;font-weight:800;color:var(--text);line-height:1.35;word-break:break-word;">'+escapeHtml(first)+(rest?'<br>'+escapeHtml(rest):'')+'</div>';
 }
 function stuHeroSize(){return (window.innerWidth||400)>=700?104:58;}
@@ -10262,3 +10263,20 @@ function setLoginTab(t,noSave){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
   window.swapEmojiIcons=function(r){walk(r||document.body);};
 })();
+
+function stuTeacherPopup(){
+  var t=_currentStuTeacher;if(!t||!t.display_name)return;
+  var old=document.getElementById('stu-tpop');if(old)old.remove();
+  var tn=t.display_name,ta=t.avatar_url||'';
+  var pic=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">'
+    :'<span style="font-size:80px;font-weight:800;color:#1D4ED8;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</span>';
+  var d=document.createElement('div');d.id='stu-tpop';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;';
+  d.innerHTML='<div style="background:#fff;border-radius:20px;padding:26px 24px 20px;width:min(300px,100%);text-align:center;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.3);">'
+    +'<button type="button" aria-label="ปิด" style="position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:none;background:#F1F5F9;font-size:16px;cursor:pointer;color:#475569;">✕</button>'
+    +'<div style="width:190px;height:190px;max-width:70vw;max-height:70vw;border-radius:50%;overflow:hidden;background:#DBEAFE;border:4px solid #BFDBFE;margin:0 auto;display:flex;align-items:center;justify-content:center;">'+pic+'</div>'
+    +'<div style="font-size:13px;color:#64748B;margin-top:14px;">ครูผู้สอน</div>'
+    +'<div style="font-size:19px;font-weight:800;color:#0F172A;line-height:1.4;word-break:break-word;">'+escapeHtml(tn)+'</div></div>';
+  d.onclick=function(e){if(e.target===d||e.target.tagName==='BUTTON')d.remove();};
+  document.body.appendChild(d);
+}
