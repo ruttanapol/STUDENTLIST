@@ -800,3 +800,10 @@ img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;disp
 
 .sgscfg-grid{grid-template-columns:1fr}
 @media(min-width:700px){.sgscfg-grid{grid-template-columns:1fr 1fr}}
+
+.sched-tile{display:none;}
+@media(min-width:700px){
+  #teacher-profile-card .sched-pill{display:none;}
+  #teacher-profile-card .sched-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:none;width:132px;align-self:stretch;margin-left:auto;border-radius:16px;border:2px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-family:Sarabun,sans-serif;font-size:14px;font-weight:800;cursor:pointer;}
+  #teacher-profile-card .sched-tile .sched-ic{font-size:30px;line-height:1;}
+}

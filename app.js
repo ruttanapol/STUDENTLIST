@@ -10343,7 +10343,8 @@ function teacherProfileCardRender(){
     +'<div style="width:88px;height:88px;flex:none;border-radius:50%;overflow:hidden;background:'+(ci>=0?_stuMix(col,'#FFFFFF',0.78):'#DBEAFE')+';border:3px solid '+col+';box-sizing:border-box;display:flex;align-items:center;justify-content:center;">'+pic+'</div>'
     +'<div style="min-width:0;flex:1;"><div style="font-size:17px;font-weight:800;color:var(--text);line-height:1.35;word-break:break-word;">'+escapeHtml(tn)+'</div>'
     +'<div style="font-size:12px;color:var(--text2);margin:1px 0 6px;word-break:break-all;">'+escapeHtml(t.email||'')+'</div>'+badge
-    +'<div><button type="button" onclick="showProfileModal()" style="margin-top:8px;padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:Sarabun,sans-serif;">✏️ แก้ไขโปรไฟล์ / เลือกตัวการ์ตูน</button></div></div></div>';
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" onclick="showProfileModal()" style="margin-top:8px;padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:Sarabun,sans-serif;">✏️ แก้ไขโปรไฟล์ / เลือกตัวการ์ตูน</button><button type="button" class="sched-pill" onclick="schedOpen()" style="margin-top:8px;padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid #FDBA74;background:#FFF7ED;color:#C2410C;cursor:pointer;font-family:Sarabun,sans-serif;">📅 ตารางสอน</button></div></div>'
+    +'<button type="button" class="sched-tile" onclick="schedOpen()"><span class="sched-ic">📅</span><span>ตารางสอน</span></button></div>';
 }
 
 /* ===== คลังสื่อ (ส่วนตัว + แชร์ให้ครู/ห้องนักเรียน) ===== */
@@ -10452,11 +10453,11 @@ async function mediaDelete(id){
 /* ---- เพิ่มสื่อ ---- */
 var _maKind='link';
 function mediaCloseOv(id){var o=document.getElementById(id);if(o)o.remove();}
-function mediaOv(id,inner){
+function mediaOv(id,inner,w){
   mediaCloseOv(id);
   var d=document.createElement('div');d.id=id;
   d.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;';
-  d.innerHTML='<div style="background:#fff;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);">'+inner+'</div>';
+  d.innerHTML='<div style="background:#fff;border-radius:18px;width:100%;max-width:'+(w||440)+'px;max-height:92vh;overflow-y:auto;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);">'+inner+'</div>';
   d.onclick=function(e){if(e.target===d)d.remove();};
   document.body.appendChild(d);return d;
 }
@@ -10587,4 +10588,77 @@ async function stuMediaRender(){
         +(it.description?'<span style="display:block;font-size:12px;opacity:.9;margin-top:2px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(it.description)+'</span>':'')
         +'</span><span style="font-size:16px;flex:none;">↗</span></a>';
     }).join('')+'</div>';
+}
+
+/* ===== ตารางสอนครู (รูปภาพ + ป๊อบอัพ) ===== */
+var _sched={loaded:false,path:'',tid:''};
+async function schedLoad(){
+  if(!USE_SUPABASE||!CURRENT_TEACHER)return;
+  if(_sched.loaded&&_sched.tid===CURRENT_TEACHER.id)return;
+  try{
+    var r=await SB.from('settings').select('value').eq('key','teacher_schedule_'+CURRENT_TEACHER.id).maybeSingle();
+    _sched={loaded:true,tid:CURRENT_TEACHER.id,path:(r.data&&r.data.value&&r.data.value.path)||''};
+  }catch(e){_sched={loaded:true,tid:CURRENT_TEACHER.id,path:''};}
+}
+function schedBody(){
+  var url=_sched.path?mediaFileUrl(_sched.path):'';
+  var img=url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer"><img src="'+escapeHtml(url)+'?t='+Date.now()+'" alt="ตารางสอน" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;"></a><div style="font-size:11px;color:var(--text3);margin-top:4px;text-align:center;">แตะรูปเพื่อเปิดขยาย</div>'
+    :'<div style="text-align:center;padding:30px 10px;color:var(--text3);font-size:14px;">ยังไม่ได้อัพโหลดตารางสอน<br>กด "อัพโหลดรูป" เพื่อเพิ่ม</div>';
+  return img
+    +'<div id="sched-err" style="color:#DC2626;font-size:13px;min-height:16px;margin-top:6px;"></div>'
+    +'<div style="display:flex;gap:8px;margin-top:6px;">'
+    +'<label style="flex:1;padding:11px;text-align:center;border-radius:12px;background:#0D9488;color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;">'+(url?'เปลี่ยนรูป':'อัพโหลดรูป')+'<input type="file" accept="image/*" style="display:none;" onchange="schedUpload(this)"></label>'
+    +(url?'<button type="button" onclick="schedRemove()" style="padding:11px 16px;border-radius:12px;border:1.5px solid #FCA5A5;background:#fff;color:#DC2626;font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบ</button>':'')
+    +'</div>';
+}
+async function schedOpen(){
+  var o=mediaOv('sched-ov','<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:17px;font-weight:800;">📅 ตารางสอนของฉัน</div><button type="button" onclick="mediaCloseOv(\'sched-ov\')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:#fff;cursor:pointer;">✕</button></div><div id="sched-body"><div style="text-align:center;padding:30px;color:var(--text3);">กำลังโหลด...</div></div>',900);
+  await schedLoad();
+  var b=document.getElementById('sched-body');if(b)b.innerHTML=schedBody();
+}
+function schedResize(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onerror=function(){rej(new Error('อ่านไฟล์ไม่ได้'));};
+    fr.onload=function(){
+      var im=new Image();
+      im.onerror=function(){rej(new Error('ไฟล์นี้ไม่ใช่รูปภาพ'));};
+      im.onload=function(){
+        var m=2000,w=im.width,h=im.height,k=Math.min(1,m/Math.max(w,h));
+        var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+        var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        c.toBlob(function(b){b?res(b):rej(new Error('แปลงรูปไม่สำเร็จ'));},'image/jpeg',0.85);
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function schedUpload(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var err=document.getElementById('sched-err');err.textContent='';
+  if(!USE_SUPABASE||!CURRENT_TEACHER){err.textContent='ต้องเข้าสู่ระบบก่อน';return;}
+  if(!/^image\//.test(f.type)){err.textContent='กรุณาเลือกไฟล์รูปภาพ (JPG/PNG)';return;}
+  err.style.color='#64748B';err.textContent='กำลังอัพโหลด...';
+  try{
+    var blob=await schedResize(f);
+    var path=CURRENT_TEACHER.id+'/schedule_'+Date.now().toString(36)+'.jpg';
+    var up=await SB.storage.from('media').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(up.error)throw up.error;
+    var old=_sched.path;
+    try{await sbSaveSettings('teacher_schedule',{path:path});}catch(e){await SB.storage.from('media').remove([path]);throw e;}
+    _sched.path=path;
+    if(old)try{await SB.storage.from('media').remove([old]);}catch(e){}
+    var b=document.getElementById('sched-body');if(b)b.innerHTML=schedBody();
+    toast('บันทึกตารางสอนแล้ว','ok');
+  }catch(e){err.style.color='#DC2626';err.textContent='อัพโหลดไม่สำเร็จ: '+(e.message||e);}
+}
+async function schedRemove(){
+  if(!_sched.path||!confirm('ลบรูปตารางสอนนี้?'))return;
+  try{
+    var old=_sched.path;
+    await sbSaveSettings('teacher_schedule',{path:''});_sched.path='';
+    try{await SB.storage.from('media').remove([old]);}catch(e){}
+    var b=document.getElementById('sched-body');if(b)b.innerHTML=schedBody();
+    toast('ลบตารางสอนแล้ว','ok');
+  }catch(e){toast('ลบไม่สำเร็จ: '+(e.message||e),'err');}
 }
