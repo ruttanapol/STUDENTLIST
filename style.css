@@ -730,7 +730,7 @@ input.ios-sw:checked::after{transform:translateX(20px);}
 #stu-ctrl-box #stu-help-box button{margin-bottom:0!important;padding:8px 6px!important;font-size:13px!important;border-radius:10px!important;}
 #stu-ctrl-box #stu-term-tab-bar{margin-bottom:0!important;}
 #stu-ctrl-box #stu-term-tab-bar button,#stu-ctrl-box #stu-term-tab-bar .term-tab{flex:1;padding:7px 4px!important;font-size:13px!important;border-radius:10px!important;}
-#stu-score-slot .score-hero{margin-bottom:0;width:100%;padding:12px 10px;display:flex;flex-direction:column;justify-content:center;}
+#stu-score-slot .score-hero{box-shadow:0 8px 24px var(--av-shadow,rgba(124,58,237,.3));margin-bottom:0;width:100%;padding:12px 10px;display:flex;flex-direction:column;justify-content:center;}
 #stu-score-slot .score-hero-num{font-size:34px;}
 #stu-score-slot .score-hero-num span{font-size:16px;}
 

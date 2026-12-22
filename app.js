@@ -2104,6 +2104,13 @@ function calcGradeConversion(){
 // ===== ตัวละครประจำตัวนักเรียน (สุ่มคงที่จากรหัส + สุ่มใหม่ได้ เก็บในเครื่อง) =====
 var STU_AVATARS=['🐱','🐶','🦊','🐼','🐨','🦁','🐯','🐸','🐵','🐰','🐻','🐧','🦄','🐙','🦉','🐢','🐳','🦋','🐝','🐞','🤖','👽','🦖','🐲'];
 var STU_AV_N=39;
+var STU_AV_COL=["#EA8A1A", "#A16207", "#EC4899", "#16A34A", "#EA580C", "#E879A0", "#F97316", "#8B5CF6", "#64748B", "#D97706", "#DC2626", "#5B7DB1", "#EC6FA0", "#6B7280", "#F97316", "#16A34A", "#3B82F6", "#D4A106", "#8B7FB8", "#6B7A99", "#EA8A1A", "#EC4899", "#E879A0", "#3B82F6", "#D4A106", "#DB5C8A", "#F97316", "#A16207", "#22A55A", "#475569", "#64748B", "#D9A404", "#EA8A1A", "#E11D74", "#A16207", "#D97706", "#5B6B8C", "#D4A106", "#E05A4F"];
+function _stuMix(h,t,f){var a=[1,3,5].map(function(i){return parseInt(h.substr(i,2),16);}),b=[1,3,5].map(function(i){return parseInt(t.substr(i,2),16);});return '#'+a.map(function(v,i){var x=Math.round(v+(b[i]-v)*f);return (x<16?'0':'')+x.toString(16);}).join('');}
+function _stuLum(h){var c=[1,3,5].map(function(i){var v=parseInt(h.substr(i,2),16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];}
+function stuAvIdx(sid){return _stuHash('a'+stuAvatarSeed(sid))%STU_AV_N;}
+function stuAvTheme(sid){var base=STU_AV_COL[stuAvIdx(sid)]||'#7C3AED',c=base,n=0;while(1.05/(_stuLum(c)+0.05)<2.8&&n<8){c=_stuMix(c,'#000000',0.12);n++;}
+  return {c1:c,c2:_stuMix(c,'#000000',0.22),tint:_stuMix(base,'#FFFFFF',0.78),shadow:'rgba('+[1,3,5].map(function(i){return parseInt(c.substr(i,2),16);}).join(',')+',0.32)'};}
+function stuApplyAvTheme(sid){var sl=document.getElementById('stu-score-slot');if(!sl)return;var t=stuAvTheme(sid);sl.style.setProperty('--term-hero','linear-gradient(135deg,'+t.c1+','+t.c2+')');sl.style.setProperty('--av-shadow',t.shadow);}
 var STU_AV_BG=[['#FDE68A','#F59E0B'],['#BFDBFE','#3B82F6'],['#FBCFE8','#EC4899'],['#BBF7D0','#22C55E'],['#DDD6FE','#8B5CF6'],['#FECACA','#EF4444'],['#A5F3FC','#06B6D4'],['#FED7AA','#F97316']];
 function _stuHash(str){var h=2166136261;str=String(str);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function _stuAvKey(sid){return 'tg_avatar_'+(_currentStuTeacher?_currentStuTeacher.id:'')+'_'+sid;}
@@ -2116,7 +2123,7 @@ function stuAvatarReroll(){
   if(_currentStuDB)renderStudentView(_currentStuDB.student,_currentStuDB);
 }
 function stuAvatarHtml(sid,size,ring,badge){
-  var seed=stuAvatarSeed(sid),ai=_stuHash('a'+seed)%STU_AV_N,em=STU_AVATARS[ai%STU_AVATARS.length],bg=STU_AV_BG[_stuHash('b'+seed)%STU_AV_BG.length];
+  var seed=stuAvatarSeed(sid),ai=_stuHash('a'+seed)%STU_AV_N,em=STU_AVATARS[ai%STU_AVATARS.length],bg=[stuAvTheme(sid).tint];
   var inner='<img src="avatars/s'+(ai<9?'0':'')+(ai+1)+'.png" alt="" draggable="false" style="width:86%;height:86%;object-fit:contain;display:block;" onerror="this.outerHTML=this.getAttribute(\'data-em\')" data-em="'+em+'">';
   return '<div style="position:relative;width:'+size+'px;height:'+size+'px;flex:none;">'
     +'<div style="width:100%;height:100%;border-radius:50%;background:'+bg[0]+';border:3px solid '+(ring||'#fff')+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;overflow:hidden;">'+inner+'</div>'
@@ -2219,6 +2226,7 @@ function renderStudentView(s, stuDB){
     var ring=(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff';
     var bdg=(done.length&&done.length===roomHWs.length)?'🏅':'';
     var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?110:84,ring,bdg);
+    stuApplyAvTheme(s.id);
     var sl=document.getElementById('stu-score-slot');
     if(sl)sl.innerHTML='<div class="score-hero"><div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>'
       +'<div class="score-hero-num">'+totalScore+'<span>/'+totalMax+'</span></div>'
