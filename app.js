@@ -511,6 +511,7 @@ async function loadFromSupabase() {
   // รองรับคีย์เก่าที่เคยบันทึกซ้อน tid (seq_nums_<tid>_<tid>) จากบัคเดิม
   DB.hwNotes = (tid ? settingsMap['hw_notes_'+tid] : null) || {};
   DB.calcCfg = (tid ? settingsMap['hw_calc_'+tid+'_'+tid] : null) || settingsMap[tid?'hw_calc_'+tid:'hw_calc'] || {};
+  DB.calcPub = (tid ? settingsMap['online_links_pub_'+tid] : null) || {}; // คะแนนรายส่วนที่เปิดให้นักเรียนดู (คีย์ online_links_* ให้ anon อ่านได้)
   DB.seqNums = settingsMap[seqNumsKey] || (tid ? settingsMap['seq_nums_'+tid+'_'+tid] : null) || {}; // {room: {sid: seqNum}}
   setTimeout(function(){try{_syncHwNotesToColumn();}catch(e){}},1500);
   setTimeout(function(){try{refreshInboxBadge();}catch(e){}},2500); // นักเรียน (anon) อ่านหมายเหตุจากตาราง homeworks เท่านั้น
@@ -1997,8 +1998,9 @@ async function loginStudent(){
     let _notes={};
     try{const nr=await SB.from('settings').select('value').eq('key','hw_notes_'+tid).maybeSingle();_notes=(nr&&nr.data&&nr.data.value)||{};}catch(e){}
     const _onl=await onlLoadForStudent(tid,stuData.room);
+    const _cpub=await calcPubLoadForStudent(tid);
     const stuDB={
-      online:_onl,
+      online:_onl,calcpub:_cpub,
       student:{id:stuData.id,name:stuData.name,room:stuData.room},
       homeworks:(hwData||[]).map(r=>({num:r.num,title:r.title,subject:r.subject||'',maxScore:r.max_score||100,deadline:r.deadline||'',fileUrl:r.file_url||'',fileName:r.file_name||'',room:r.room||'',term:r.term||1,note:r.note||_notes[_hwNoteKey(r.room||'',r.term||1,r.num)]||''})),
       submissions:{}
@@ -2194,6 +2196,7 @@ function renderStudentView(s, stuDB){
               ยังไม่ส่ง
             </div>`
         }
+        ${sub?stuPartsHtml(db,s.id,h,sub.score):''}
       </div>`;
     });
 
@@ -2233,6 +2236,7 @@ async function refreshStudentView(){
   });
   _currentStuDB.submissions = subs;
   _currentStuDB.online = await onlLoadForStudent(tid,_currentStuDB.student.room);
+  _currentStuDB.calcpub = await calcPubLoadForStudent(tid);
 
   renderStudentView(_currentStuDB.student, _currentStuDB);
 }
@@ -2375,6 +2379,25 @@ async function onlLoadForStudent(tid,room){
     if(!Array.isArray(v))return [];
     return v.filter(function(x){return x&&onlSafeUrl(x.url)&&(!x.room||x.room===room);});
   }catch(e){return [];}
+}
+async function calcPubLoadForStudent(tid){
+  try{
+    var r=await SB.from('settings').select('value').eq('key','online_links_pub_'+tid).maybeSingle();
+    var v=r&&r.data&&r.data.value;
+    return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};
+  }catch(e){return {};}
+}
+// บรรทัดคะแนนรายส่วนของนักเรียน (ถ้าครูเปิดให้ดู)
+function stuPartsHtml(db,sid,h,score){
+  var pub=db&&db.calcpub;var e=pub&&pub[_calcKey(h.room||'',h.term||1,h.num)];
+  var vals=e&&e.s&&e.s[sid];if(!vals||!e.p)return '';
+  var fmt=function(x){return String(Math.round(x*100)/100);};
+  var sum=0,rows=[];
+  e.p.forEach(function(pt,i){var v=vals[i];if(v===null||v===undefined)return;sum+=v;rows.push('<span style="display:inline-block;margin:2px 10px 0 0;">'+escapeHtml(pt.n||('ส่วนที่ '+(i+1)))+' <b>'+fmt(v)+'/'+fmt(pt.w)+'</b></span>');});
+  if(!rows.length)return '';
+  var tot=(score!==null&&score!==undefined)?Number(score):Math.floor(sum+0.5+1e-9);
+  var rnd=Math.abs(sum-tot)>1e-9?' → ปัดเป็น <b>'+tot+'</b>':'';
+  return '<div style="flex-basis:100%;font-size:12px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 9px;">'+rows.join('')+'<div style="margin-top:2px;color:#64748B;">รวม '+fmt(sum)+rnd+'</div></div>';
 }
 function onlRenderStudent(list){
   var box=document.getElementById('stu-online-box');if(!box)return;
@@ -6704,7 +6727,7 @@ function _gsOpenCalc(num,room,term){
   var mx=hw.maxScore||100;
   var parts=saved&&saved.parts&&saved.parts.length?JSON.parse(JSON.stringify(saved.parts)):[{name:'ส่วนที่ 1',raw:15,weight:Math.ceil(mx/2)},{name:'ส่วนที่ 2',raw:15,weight:Math.floor(mx/2)}];
   var raws=saved&&saved.raws?JSON.parse(JSON.stringify(saved.raws)):{};
-  _calcCtx={num:num,room:room,term:term,hw:hw,parts:parts,raws:raws};
+  _calcCtx={num:num,room:room,term:term,hw:hw,parts:parts,raws:raws,pub:!!(DB.calcPub&&DB.calcPub[_calcKey(room,term,num)])};
   var ov=document.getElementById('calc-ov');if(ov)ov.remove();
   ov=document.createElement('div');ov.id='calc-ov';
   ov.style.cssText='position:fixed;inset:0;z-index:99990;background:#F1F5F9;display:flex;flex-direction:column;font-family:Sarabun,sans-serif;';
@@ -6743,7 +6766,9 @@ function _calcRender(){
       +(c.parts.length>1?'<button onclick="_calcDelPart('+i+')" style="border:none;background:#FEE2E2;color:#B91C1C;border-radius:8px;padding:6px 9px;cursor:pointer;">🗑️</button>':'')+'</div>';
   });
   h+='<button onclick="_calcAddPart()" style="padding:5px 11px;border:1.5px dashed #A78BFA;background:#fff;color:#6D28D9;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">＋ เพิ่มส่วน</button>'
-    +'<div style="font-size:11px;color:#94A3B8;margin-top:6px;">คำนวณ: คะแนนดิบ ÷ ดิบเต็ม × คะแนนของส่วน → รวมทุกส่วน → ปัดเป็นจำนวนเต็ม · ช่องที่ไม่กรอกจะไม่ถูกบันทึกทับ</div></div>';
+    +'<div style="font-size:11px;color:#94A3B8;margin-top:6px;">คำนวณ: คะแนนดิบ ÷ ดิบเต็ม × คะแนนของส่วน → รวมทุกส่วน → ปัดเป็นจำนวนเต็ม · ช่องที่ไม่กรอกจะไม่ถูกบันทึกทับ</div>'
+    +'<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;background:#fff;border:1.5px solid #DDD6FE;border-radius:10px;font-size:13px;font-weight:700;color:#6D28D9;cursor:pointer;"><input type="checkbox" id="calc-pub" '+(c.pub?'checked ':'')+'onchange="_calcCtx.pub=this.checked" style="width:18px;height:18px;"> 👁️ แสดงคะแนนแต่ละส่วนให้นักเรียนเห็น</label>'
+    +'<div style="font-size:11px;color:#94A3B8;margin-top:4px;">เมื่อกด "บันทึกลงตาราง" นักเรียนจะเห็นคะแนนแต่ละส่วนของงานนี้ (ปิดสวิตช์แล้วบันทึกอีกครั้งเพื่อซ่อน)</div></div>';
   h+='<div style="flex:1;overflow:auto;"><table style="border-collapse:separate;border-spacing:0;width:100%;min-width:'+(260+c.parts.length*90)+'px;">'
     +'<thead><tr><th style="position:sticky;top:0;background:#DBEAFE;padding:6px;width:36px;font-size:11px;">ที่</th><th style="position:sticky;top:0;background:#DBEAFE;padding:6px 10px;text-align:left;font-size:12px;">ชื่อ-นามสกุล</th>'
     +c.parts.map(function(pt){return '<th style="position:sticky;top:0;background:#EFF6FF;padding:6px;font-size:11px;">'+escapeHtml(pt.name||'')+'<div style="font-weight:400;color:#64748B;">/'+pt.raw+'</div></th>';}).join('')
@@ -6807,6 +6832,17 @@ async function _calcSaveToGrid(){
     DB.calcCfg[_calcKey(c.room,c.term,c.num)]={parts:c.parts,raws:c.raws};
     await sbSaveSettings('hw_calc',DB.calcCfg);
   }catch(e){toast('เก็บคะแนนดิบไม่สำเร็จ: '+e.message,'err');}
+  try{
+    // คะแนนรายส่วนสำหรับนักเรียน (เก็บเฉพาะงานที่ครูเปิดสวิตช์)
+    DB.calcPub=DB.calcPub||{};
+    var _pk=_calcKey(c.room,c.term,c.num);
+    if(c.pub){
+      var _ps={};
+      stus.forEach(function(s){var rw=c.raws[s.id];if(!rw)return;var arr=c.parts.map(function(pt,i){var v=rw[i];if(v===null||v===undefined||v==='')return null;var r=Number(pt.raw)||0;return r>0?Math.round(Math.min(Number(v),r)/r*(Number(pt.weight)||0)*100)/100:null;});if(arr.some(function(x){return x!==null;}))_ps[s.id]=arr;});
+      DB.calcPub[_pk]={p:c.parts.map(function(pt){return {n:pt.name||'',w:Number(pt.weight)||0};}),s:_ps};
+    }else delete DB.calcPub[_pk];
+    await sbSaveSettings('online_links_pub',DB.calcPub);
+  }catch(e){toast('เก็บคะแนนรายส่วนให้นักเรียนไม่สำเร็จ: '+(e&&e.message||e),'err');}
   for(var i=0;i<stus.length;i++){
     var s=stus[i],t=_calcTot(s.id);if(t===null)continue;
     try{await sbRecordSubmission({sid:s.id,hwNum:c.num,hwTitle:c.hw.title,room:c.room,score:t,maxScore:mx,term:c.term,noReload:true});ok++;}catch(e){fail++;}
