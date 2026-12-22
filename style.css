@@ -807,3 +807,19 @@ img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;disp
   #teacher-profile-card .sched-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:none;width:132px;align-self:stretch;margin-left:auto;border-radius:16px;border:2px solid #FDBA74;background:#FFF7ED;color:#C2410C;font-family:Sarabun,sans-serif;font-size:14px;font-weight:800;cursor:pointer;}
   #teacher-profile-card .sched-tile .sched-ic{font-size:30px;line-height:1;}
 }
+
+/* ===== Super Admin บนมือถือ/แท็บเล็ตเล็ก: เมนูเป็นแถบแนวนอนด้านบน ===== */
+@media(max-width:1023px){
+  #s-superadmin.screen.on > .topbar{flex-wrap:wrap;gap:8px;}
+  #s-superadmin .topbar .tb-role{display:none;}
+  #s-superadmin .topbar > div:last-child{width:100%;display:flex;gap:6px;}
+  #s-superadmin .topbar > div:last-child .logout-btn{flex:1;padding:7px 6px !important;font-size:12px !important;}
+  #s-superadmin-body{flex-direction:column !important;min-height:0 !important;}
+  #sa-nav{width:100% !important;height:auto !important;position:static !important;flex-direction:row !important;flex-wrap:wrap;overflow:visible !important;padding:10px !important;gap:6px !important;}
+  #sa-nav > div[style*="text-transform"]{display:none !important;}
+  #sa-nav #sa-stats-row{flex:0 0 100%;margin:0 0 4px !important;}
+  #sa-nav #sa-stats-row > div{grid-template-columns:repeat(4,1fr) !important;}
+  #sa-nav .sa-nav-item{flex:1 1 calc(33.3% - 6px);justify-content:center;padding:9px 4px !important;font-size:12px !important;white-space:nowrap;gap:4px !important;}
+  #sa-nav .sa-nav-item span{font-size:14px !important;}
+  #sa-content-panel{padding:12px !important;max-width:none !important;width:100%;box-sizing:border-box;}
+}
