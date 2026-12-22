@@ -2238,6 +2238,7 @@ function renderStudentView(s, stuDB){
     var bdg=(done.length&&done.length===roomHWs.length)?'🏅':'';
     var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?136:84,ring,bdg);
     stuApplyAvTheme(s.id);
+    try{stuMediaRender();}catch(e){}
     var sl=document.getElementById('stu-score-slot');
     if(sl)sl.innerHTML='<div class="score-hero"><div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>'
       +'<div class="score-hero-num">'+totalScore+'<span>/'+totalMax+'</span></div>'
@@ -2570,7 +2571,7 @@ function showAP(id,btn){
     if(!checkFeatureGate('attendance','เช็คชื่อ')) return;
   }
   // sync sidebar nav items
-  ['scan','dash','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
+  ['scan','dash','media','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
     if(sn) sn.classList.toggle('on', p===id||(p==='dash'&&id==='scan'));
   });
@@ -2590,6 +2591,7 @@ function showAP(id,btn){
   if(id==='attend'){ openAttGrid(); }
   if(id==='calendar') initCalendarTab();
   if(id==='online') initOnlineTab();
+  if(id==='media') initMediaTab();
   if(id==='inbox') initInboxTab();
   if(id==='grade'){
     var _gel=document.getElementById('ap-grade-content');
@@ -10337,4 +10339,247 @@ function teacherProfileCardRender(){
     +'<div style="min-width:0;flex:1;"><div style="font-size:17px;font-weight:800;color:var(--text);line-height:1.35;word-break:break-word;">'+escapeHtml(tn)+'</div>'
     +'<div style="font-size:12px;color:var(--text2);margin:1px 0 6px;word-break:break-all;">'+escapeHtml(t.email||'')+'</div>'+badge
     +'<div><button type="button" onclick="showProfileModal()" style="margin-top:8px;padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:Sarabun,sans-serif;">✏️ แก้ไขโปรไฟล์ / เลือกตัวการ์ตูน</button></div></div></div>';
+}
+
+/* ===== คลังสื่อ (ส่วนตัว + แชร์ให้ครู/ห้องนักเรียน) ===== */
+var _media={tab:'mine',q:'',items:[],shares:[],recv:[],names:{},error:''};
+var MEDIA_MAX=10*1024*1024;
+var MEDIA_EXT={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+var MEDIA_LEVELS=['ป.1-6','ม.1','ม.2','ม.3','ม.4','ม.5','ม.6','อื่น ๆ'];
+function mediaSafeUrl(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'';}
+function mediaFileUrl(p){try{return SB.storage.from('media').getPublicUrl(p).data.publicUrl;}catch(e){return '';}}
+function mediaItemUrl(it){return it.kind==='file'?mediaFileUrl(it.file_path):mediaSafeUrl(it.url);}
+function mediaFmtSize(n){n=Number(n)||0;return n>=1048576?(Math.round(n/104857.6)/10)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+function mediaIcon(it){
+  if(it.kind==='link'){var u=String(it.url||'').toLowerCase();if(u.indexOf('youtu')>=0)return '🎬';if(u.indexOf('canva')>=0||u.indexOf('docs.google.com/presentation')>=0)return '📊';return '🔗';}
+  var ext=String(it.file_name||'').split('.').pop().toLowerCase();
+  return ext==='pdf'?'📄':(ext==='pptx'?'📊':(ext==='docx'?'📝':(ext==='xlsx'?'🧮':'🖼️')));
+}
+function mediaQuotaLimit(){var p=false;try{p=isPremium();}catch(e){}return p?524288000:52428800;}
+function mediaUsed(){return _media.items.reduce(function(s,x){return s+(x.kind==='file'?(Number(x.file_size)||0):0);},0);}
+async function initMediaTab(){
+  mediaSetTab(_media.tab||'mine',true);
+  await mediaLoad();
+  mediaRender();
+}
+async function mediaLoad(){
+  if(!USE_SUPABASE||!CURRENT_TEACHER)return;
+  var tid=CURRENT_TEACHER.id;_media.error='';
+  try{
+    var a=await SB.from('media_items').select('*').eq('owner_id',tid).order('created_at',{ascending:false});
+    var b=await SB.from('media_shares').select('*').eq('owner_id',tid);
+    var c=await SB.from('media_shares').select('id,owner_id,created_at,media_items(*)').eq('to_teacher_id',tid).order('created_at',{ascending:false});
+    var err=a.error||b.error||c.error;if(err)throw err;
+    _media.items=a.data||[];_media.shares=b.data||[];
+    _media.recv=(c.data||[]).filter(function(x){return x.media_items;});
+    var ids={};_media.shares.forEach(function(s){if(s.to_teacher_id)ids[s.to_teacher_id]=1;});_media.recv.forEach(function(s){ids[s.owner_id]=1;});
+    var list=Object.keys(ids);
+    if(list.length){var t=await SB.from('teachers').select('id,display_name').in('id',list);(t.data||[]).forEach(function(x){_media.names[x.id]=x.display_name;});}
+  }catch(e){_media.error=e.message||String(e);}
+}
+function mediaSetTab(t,silent){
+  _media.tab=t;
+  var set=function(id,on){var e=document.getElementById(id);if(!e)return;e.style.background=on?'#EDE9FE':'#fff';e.style.color=on?'#6D28D9':'#64748B';e.style.borderColor=on?'#C4B5FD':'var(--border)';};
+  set('mtab-mine',t==='mine');set('mtab-recv',t==='recv');
+  if(!silent)mediaRender();
+}
+function mediaSetQ(v){_media.q=String(v||'').toLowerCase();mediaRender();}
+function mediaMatch(it){var q=_media.q;if(!q)return true;return [it.title,it.subject,it.level,it.description].join(' ').toLowerCase().indexOf(q)>=0;}
+function mediaRender(){
+  var box=document.getElementById('media-list');if(!box)return;
+  var used=mediaUsed(),lim=mediaQuotaLimit(),pct=Math.min(100,Math.round(used/lim*100));
+  var qb=document.getElementById('media-quota');
+  if(qb)qb.innerHTML='<div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:4px;"><span>พื้นที่ไฟล์ที่ใช้ '+mediaFmtSize(used)+' / '+mediaFmtSize(lim)+(lim>60000000?' (Premium)':' (Free)')+'</span><span>'+pct+'%</span></div><div style="height:6px;border-radius:3px;background:#E2E8F0;overflow:hidden;"><div style="height:100%;width:'+pct+'%;background:'+(pct>=90?'#EF4444':'#14B8A6')+';"></div></div>';
+  var rb=document.getElementById('media-recv-badge');
+  if(rb)rb.innerHTML=_media.recv.length?'<span style="background:#EF4444;color:#fff;border-radius:20px;padding:0 7px;font-size:11px;">'+_media.recv.length+'</span>':'';
+  if(_media.error){box.innerHTML='<div style="padding:16px;border-radius:12px;background:#FEF2F2;color:#B91C1C;font-size:13px;">โหลดคลังสื่อไม่สำเร็จ: '+escapeHtml(_media.error)+'</div>';return;}
+  var html='';
+  if(_media.tab==='mine'){
+    var list=_media.items.filter(mediaMatch);
+    if(!list.length)html='<div style="text-align:center;padding:36px 16px;color:var(--text3);font-size:14px;">'+(_media.items.length?'ไม่พบสื่อที่ค้นหา':'ยังไม่มีสื่อ กด "+ เพิ่มสื่อ" เพื่อเก็บลิงก์หรืออัพไฟล์')+'</div>';
+    list.forEach(function(it){
+      var sh=_media.shares.filter(function(s){return s.media_id===it.id;});
+      var nT=sh.filter(function(s){return s.to_teacher_id;}).length,rooms=sh.filter(function(s){return s.room;}).map(function(s){return s.room;});
+      var badges=(nT?'<span style="font-size:11px;font-weight:700;background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:20px;">แชร์ครู '+nT+' คน</span> ':'')
+        +(rooms.length?'<span style="font-size:11px;font-weight:700;background:#DBEAFE;color:#1D4ED8;padding:2px 8px;border-radius:20px;">ห้อง '+rooms.map(escapeHtml).join(', ')+'</span>':'')
+        +(!nT&&!rooms.length?'<span style="font-size:11px;font-weight:700;background:#F1F5F9;color:#64748B;padding:2px 8px;border-radius:20px;">ส่วนตัว</span>':'');
+      html+=mediaCardHtml(it,badges,'<button type="button" onclick="mediaOpen(\''+it.id+'\')" class="mini-btn" style="padding:6px 12px;font-size:12px;">เปิด</button>'
+        +'<button type="button" onclick="mediaOpenShare(\''+it.id+'\')" class="mini-btn" style="padding:6px 12px;font-size:12px;border-color:#14B8A6;color:#0D9488;">แชร์</button>'
+        +'<button type="button" onclick="mediaDelete(\''+it.id+'\')" class="mini-btn" style="padding:6px 12px;font-size:12px;border-color:#FCA5A5;color:#DC2626;">ลบ</button>');
+    });
+  }else{
+    var rl=_media.recv.filter(function(x){return mediaMatch(x.media_items);});
+    if(!rl.length)html='<div style="text-align:center;padding:36px 16px;color:var(--text3);font-size:14px;">'+(_media.recv.length?'ไม่พบสื่อที่ค้นหา':'ยังไม่มีสื่อที่ครูท่านอื่นแชร์ให้')+'</div>';
+    rl.forEach(function(x){
+      var it=x.media_items;
+      html+=mediaCardHtml(it,'<span style="font-size:11px;color:var(--text2);">จาก '+escapeHtml(_media.names[x.owner_id]||'ครู')+'</span>','<button type="button" onclick="mediaOpen(\''+it.id+'\',1)" class="mini-btn" style="padding:6px 12px;font-size:12px;">เปิด</button>');
+    });
+  }
+  box.innerHTML=html;
+}
+function mediaCardHtml(it,badges,btns){
+  var meta=[it.subject,it.level].filter(Boolean).map(escapeHtml).join(' · ');
+  if(it.kind==='file'&&it.file_size)meta+=(meta?' · ':'')+mediaFmtSize(it.file_size);
+  return '<div class="card" style="margin-bottom:8px;padding:12px;">'
+    +'<div style="display:flex;gap:10px;align-items:flex-start;">'
+    +'<div style="font-size:26px;line-height:1.2;flex:none;">'+mediaIcon(it)+'</div>'
+    +'<div style="min-width:0;flex:1;"><div style="font-size:15px;font-weight:800;color:var(--text);word-break:break-word;">'+escapeHtml(it.title)+'</div>'
+    +(meta?'<div style="font-size:12px;color:var(--text2);margin-top:2px;">'+meta+'</div>':'')
+    +(it.description?'<div style="font-size:12px;color:var(--text2);margin-top:4px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(it.description)+'</div>':'')
+    +'<div style="margin-top:6px;">'+badges+'</div></div></div>'
+    +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">'+btns+'</div></div>';
+}
+function mediaFind(id,recv){
+  if(recv){var r=_media.recv.filter(function(x){return x.media_items&&x.media_items.id===id;})[0];return r?r.media_items:null;}
+  return _media.items.filter(function(x){return x.id===id;})[0]||null;
+}
+function mediaOpen(id,recv){var it=mediaFind(id,recv);if(!it)return;var u=mediaItemUrl(it);if(!u){toast('ลิงก์ไม่ถูกต้อง','err');return;}window.open(u,'_blank','noopener,noreferrer');}
+async function mediaDelete(id){
+  var it=mediaFind(id);if(!it)return;
+  if(!confirm('ลบ "'+it.title+'" ?\nถ้าแชร์ไว้ ครูและนักเรียนจะไม่เห็นสื่อนี้อีก และกู้คืนไม่ได้'))return;
+  try{
+    if(it.kind==='file'&&it.file_path){await SB.storage.from('media').remove([it.file_path]);}
+    var r=await SB.from('media_items').delete().eq('id',id);if(r.error)throw r.error;
+    toast('ลบสื่อแล้ว','ok');
+    await mediaLoad();mediaRender();
+  }catch(e){toast('ลบไม่สำเร็จ: '+(e.message||e),'err');}
+}
+/* ---- เพิ่มสื่อ ---- */
+var _maKind='link';
+function mediaCloseOv(id){var o=document.getElementById(id);if(o)o.remove();}
+function mediaOv(id,inner){
+  mediaCloseOv(id);
+  var d=document.createElement('div');d.id=id;
+  d.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;';
+  d.innerHTML='<div style="background:#fff;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);">'+inner+'</div>';
+  d.onclick=function(e){if(e.target===d)d.remove();};
+  document.body.appendChild(d);return d;
+}
+function mediaOpenAdd(){
+  _maKind='link';
+  var tags=['(ไม่ระบุ)'].concat(TEACHER_TAGS),lv=['(ไม่ระบุ)'].concat(MEDIA_LEVELS);
+  var opt=function(a){return a.map(function(x,i){return '<option value="'+(i?escapeHtml(x):'')+'">'+escapeHtml(x)+'</option>';}).join('');};
+  mediaOv('media-add-ov','<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-size:17px;font-weight:800;">เพิ่มสื่อ</div><button type="button" onclick="mediaCloseOv(\'media-add-ov\')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:#fff;cursor:pointer;">✕</button></div>'
+   +'<div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" id="ma-k-link" onclick="mediaAddKind(\'link\')" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid #C4B5FD;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">ลิงก์</button><button type="button" id="ma-k-file" onclick="mediaAddKind(\'file\')" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">อัพไฟล์</button></div>'
+   +'<label class="lbl">ชื่อสื่อ</label><input type="text" id="ma-title" maxlength="200" placeholder="เช่น สไลด์ เซลล์และการแบ่งเซลล์">'
+   +'<div id="ma-link-box"><label class="lbl">ลิงก์ (ขึ้นต้นด้วย https://)</label><input type="url" id="ma-url" placeholder="https://..." inputmode="url"></div>'
+   +'<div id="ma-file-box" style="display:none;"><label class="lbl">ไฟล์ (PDF, รูป, PowerPoint, Word, Excel · ไม่เกิน 10 MB)</label><input type="file" id="ma-file" accept=".pdf,.png,.jpg,.jpeg,.webp,.pptx,.docx,.xlsx">'
+   +'<div style="font-size:12px;color:#B45309;background:#FEF3C7;border-radius:8px;padding:6px 9px;margin-top:6px;">ใครมีลิงก์ไฟล์ก็เปิดได้ อย่าอัพข้อสอบหรือเฉลยที่เป็นความลับ ควรใช้ลิงก์แทน</div></div>'
+   +'<div style="display:flex;gap:8px;"><div style="flex:1;"><label class="lbl">วิชา</label><select id="ma-subject">'+opt(tags)+'</select></div><div style="flex:1;"><label class="lbl">ระดับชั้น</label><select id="ma-level">'+opt(lv)+'</select></div></div>'
+   +'<label class="lbl">คำอธิบายสั้นๆ (ไม่บังคับ)</label><textarea id="ma-desc" rows="2" maxlength="1000" style="width:100%;box-sizing:border-box;"></textarea>'
+   +'<div id="ma-err" style="color:#DC2626;font-size:13px;min-height:18px;margin-top:6px;"></div>'
+   +'<button type="button" id="ma-save" onclick="mediaSave()" style="width:100%;padding:12px;font-size:15px;font-weight:700;border-radius:12px;border:none;background:#0D9488;color:#fff;cursor:pointer;font-family:Sarabun,sans-serif;">บันทึก</button>');
+  mediaAddKind('link');
+}
+function mediaAddKind(k){
+  _maKind=k;
+  var a=document.getElementById('ma-k-link'),b=document.getElementById('ma-k-file');
+  if(a)a.style.background=k==='link'?'#EDE9FE':'#fff';if(b)b.style.background=k==='file'?'#EDE9FE':'#fff';
+  if(a)a.style.borderColor=k==='link'?'#C4B5FD':'var(--border)';if(b)b.style.borderColor=k==='file'?'#C4B5FD':'var(--border)';
+  var lb=document.getElementById('ma-link-box'),fb=document.getElementById('ma-file-box');
+  if(lb)lb.style.display=k==='link'?'block':'none';if(fb)fb.style.display=k==='file'?'block':'none';
+}
+async function mediaSave(){
+  var err=document.getElementById('ma-err'),btn=document.getElementById('ma-save');err.textContent='';
+  var title=document.getElementById('ma-title').value.trim();
+  if(!title){err.textContent='กรุณาใส่ชื่อสื่อ';return;}
+  var row={owner_id:CURRENT_TEACHER.id,kind:_maKind,title:title,subject:document.getElementById('ma-subject').value||null,level:document.getElementById('ma-level').value||null,description:document.getElementById('ma-desc').value.trim()||null};
+  var up=null;
+  if(_maKind==='link'){
+    var u=document.getElementById('ma-url').value.trim();
+    if(!mediaSafeUrl(u)){err.textContent='ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://';return;}
+    row.url=u;
+  }else{
+    var f=document.getElementById('ma-file').files[0];
+    if(!f){err.textContent='กรุณาเลือกไฟล์';return;}
+    var ext=String(f.name.split('.').pop()||'').toLowerCase();
+    if(!MEDIA_EXT[ext]){err.textContent='ชนิดไฟล์ไม่รองรับ (รับ PDF, รูป, pptx, docx, xlsx)';return;}
+    if(f.size>MEDIA_MAX){err.textContent='ไฟล์ใหญ่เกิน 10 MB';return;}
+    if(mediaUsed()+f.size>mediaQuotaLimit()){err.textContent='พื้นที่ไม่พอ ('+mediaFmtSize(mediaUsed())+' / '+mediaFmtSize(mediaQuotaLimit())+') ลบไฟล์เก่าหรืออัปเกรดเป็น Premium';return;}
+    up={f:f,ext:ext,path:CURRENT_TEACHER.id+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext};
+    row.file_path=up.path;row.file_name=f.name;row.file_size=f.size;row.mime=MEDIA_EXT[ext];
+  }
+  btn.disabled=true;btn.textContent='กำลังบันทึก...';
+  try{
+    if(up){var r1=await SB.storage.from('media').upload(up.path,up.f,{contentType:MEDIA_EXT[up.ext],upsert:false});if(r1.error)throw r1.error;}
+    var r2=await SB.from('media_items').insert(row);
+    if(r2.error){if(up)await SB.storage.from('media').remove([up.path]);throw r2.error;}
+    mediaCloseOv('media-add-ov');toast('เพิ่มสื่อแล้ว','ok');
+    await mediaLoad();mediaSetTab('mine',true);mediaRender();
+  }catch(e){err.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);btn.disabled=false;btn.textContent='บันทึก';}
+}
+/* ---- แชร์ ---- */
+var _msh={id:'',teachers:{},rooms:{},orig:null,all:null};
+async function mediaOpenShare(id){
+  var it=mediaFind(id);if(!it)return;
+  _msh={id:id,teachers:{},rooms:{},orig:{t:{},r:{}},all:_msh.all};
+  _media.shares.filter(function(s){return s.media_id===id;}).forEach(function(s){if(s.to_teacher_id){_msh.teachers[s.to_teacher_id]=_media.names[s.to_teacher_id]||'ครู';_msh.orig.t[s.to_teacher_id]=1;}if(s.room){_msh.rooms[s.room]=1;_msh.orig.r[s.room]=1;}});
+  mediaOv('media-share-ov','<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:16px;font-weight:800;word-break:break-word;">แชร์ "'+escapeHtml(it.title)+'"</div><button type="button" onclick="mediaCloseOv(\'media-share-ov\')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:#fff;cursor:pointer;flex:none;">✕</button></div>'
+   +'<div style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:4px;">ให้ครู (ค้นหาชื่อหรือวิชา)</div>'
+   +'<input type="text" id="msh-q" placeholder="พิมพ์ชื่อครู..." oninput="mediaShareSearch()" autocomplete="off">'
+   +'<div id="msh-res" style="margin:4px 0;"></div><div id="msh-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;"></div>'
+   +'<div style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:4px;">ให้นักเรียน (เลือกห้อง)</div><div id="msh-rooms" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>'
+   +'<div style="font-size:11px;color:var(--text3);margin-bottom:12px;">นักเรียนในห้องที่เลือกจะเห็นสื่อนี้ในหน้าของตัวเอง</div>'
+   +'<div id="msh-err" style="color:#DC2626;font-size:13px;min-height:16px;"></div>'
+   +'<div style="display:flex;gap:8px;"><button type="button" onclick="mediaCloseOv(\'media-share-ov\')" style="flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">ยกเลิก</button><button type="button" id="msh-save" onclick="mediaShareSave()" style="flex:1;padding:11px;border-radius:12px;border:none;background:#0D9488;color:#fff;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">บันทึกการแชร์</button></div>');
+  mediaShareDraw();
+  if(!_msh.all){
+    try{var t=await SB.from('teachers').select('id,display_name,subject_tags').eq('status','approved').order('display_name');_msh.all=(t.data||[]).filter(function(x){return x.id!==CURRENT_TEACHER.id;});}catch(e){_msh.all=[];}
+  }
+}
+function mediaShareDraw(){
+  var ch=document.getElementById('msh-chips'),rm=document.getElementById('msh-rooms');if(!ch||!rm)return;
+  var ids=Object.keys(_msh.teachers);
+  ch.innerHTML=ids.length?ids.map(function(i){return '<span style="font-size:12px;padding:4px 8px;border-radius:20px;background:#DBEAFE;color:#1D4ED8;cursor:pointer;" onclick="mediaShareRemove(\''+i+'\')">'+escapeHtml(_msh.teachers[i])+' ×</span>';}).join(''):'<span style="font-size:12px;color:var(--text3);">ยังไม่ได้เลือกครู</span>';
+  var rooms=(DB.rooms||[]).filter(Boolean);
+  rm.innerHTML=rooms.length?rooms.map(function(r){var on=!!_msh.rooms[r];return '<span style="font-size:12px;padding:5px 11px;border-radius:20px;cursor:pointer;border:1.5px solid '+(on?'#86EFAC':'var(--border)')+';background:'+(on?'#DCFCE7':'#fff')+';color:'+(on?'#15803D':'#64748B')+';" data-room="'+escapeHtml(r)+'" onclick="mediaShareRoom(this.dataset.room)">'+escapeHtml(r)+(on?' ✓':'')+'</span>';}).join(''):'<span style="font-size:12px;color:var(--text3);">ยังไม่มีห้องเรียน</span>';
+}
+function mediaShareSearch(){
+  var q=(document.getElementById('msh-q').value||'').trim().toLowerCase(),res=document.getElementById('msh-res');
+  if(!q||!_msh.all){res.innerHTML='';return;}
+  var m=_msh.all.filter(function(t){return !_msh.teachers[t.id]&&((t.display_name||'').toLowerCase().indexOf(q)>=0||(t.subject_tags||[]).join(' ').toLowerCase().indexOf(q)>=0);}).slice(0,6);
+  res.innerHTML=m.length?m.map(function(t){return '<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:4px;cursor:pointer;font-size:14px;" onclick="mediaShareAdd(\''+t.id+'\')">'+escapeHtml(t.display_name||'')+((t.subject_tags||[]).length?' <span style="font-size:11px;color:var(--text3);">'+escapeHtml((t.subject_tags||[]).join(', '))+'</span>':'')+'</div>';}).join(''):'<div style="font-size:12px;color:var(--text3);">ไม่พบครูที่ค้นหา</div>';
+}
+function mediaShareAdd(id){var t=(_msh.all||[]).filter(function(x){return x.id===id;})[0];if(!t)return;_msh.teachers[id]=t.display_name||'ครู';_media.names[id]=_msh.teachers[id];document.getElementById('msh-q').value='';document.getElementById('msh-res').innerHTML='';mediaShareDraw();}
+function mediaShareRemove(id){delete _msh.teachers[id];mediaShareDraw();}
+function mediaShareRoom(r){if(_msh.rooms[r])delete _msh.rooms[r];else _msh.rooms[r]=1;mediaShareDraw();}
+async function mediaShareSave(){
+  var btn=document.getElementById('msh-save'),err=document.getElementById('msh-err');err.textContent='';btn.disabled=true;btn.textContent='กำลังบันทึก...';
+  var tid=CURRENT_TEACHER.id,mid=_msh.id,o=_msh.orig;
+  try{
+    var addRows=[],delT=[],delR=[];
+    Object.keys(_msh.teachers).forEach(function(i){if(!o.t[i])addRows.push({media_id:mid,owner_id:tid,to_teacher_id:i});});
+    Object.keys(_msh.rooms).forEach(function(r){if(!o.r[r])addRows.push({media_id:mid,owner_id:tid,room:r});});
+    Object.keys(o.t).forEach(function(i){if(!_msh.teachers[i])delT.push(i);});
+    Object.keys(o.r).forEach(function(r){if(!_msh.rooms[r])delR.push(r);});
+    if(delT.length){var d1=await SB.from('media_shares').delete().eq('media_id',mid).in('to_teacher_id',delT);if(d1.error)throw d1.error;}
+    if(delR.length){var d2=await SB.from('media_shares').delete().eq('media_id',mid).in('room',delR);if(d2.error)throw d2.error;}
+    if(addRows.length){var i1=await SB.from('media_shares').insert(addRows);if(i1.error)throw i1.error;}
+    mediaCloseOv('media-share-ov');toast('บันทึกการแชร์แล้ว','ok');
+    await mediaLoad();mediaRender();
+  }catch(e){err.textContent='บันทึกไม่สำเร็จ: '+(e.message||e);btn.disabled=false;btn.textContent='บันทึกการแชร์';}
+}
+/* ---- ฝั่งนักเรียน ---- */
+var _stuMedia={key:'',at:0,list:[]};
+async function stuMediaRender(){
+  var box=document.getElementById('stu-media-box');if(!box)return;
+  var t=(typeof _currentStuTeacher!=='undefined')?_currentStuTeacher:null,s=_currentStuDB&&_currentStuDB.student;
+  if(!t||!t.id||!s||!s.room||!USE_SUPABASE){box.innerHTML='';return;}
+  var key=t.id+'|'+s.room;
+  if(_stuMedia.key!==key||Date.now()-_stuMedia.at>60000){
+    try{var r=await SB.rpc('get_student_media',{p_teacher:t.id,p_room:s.room});_stuMedia={key:key,at:Date.now(),list:(r.data||[])};}catch(e){_stuMedia={key:key,at:Date.now(),list:[]};}
+  }
+  var list=_stuMedia.list.filter(function(it){return mediaItemUrl(it);});
+  if(!list.length){box.innerHTML='';return;}
+  box.innerHTML='<div style="background:#fff;border:1.5px solid #DDD6FE;border-radius:16px;padding:12px;margin-bottom:12px;">'
+    +'<div style="font-size:14px;font-weight:800;color:#6D28D9;margin-bottom:8px;">📚 สื่อการเรียนจากครู</div>'
+    +list.map(function(it){
+      var meta=[it.subject].filter(Boolean).map(escapeHtml).join(' · ');
+      return '<a href="'+escapeHtml(mediaItemUrl(it))+'" target="_blank" rel="noopener noreferrer" style="display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:8px;padding:10px 12px;border-radius:12px;background:#F5F3FF;color:#4C1D95;">'
+        +'<span style="font-size:22px;flex:none;">'+mediaIcon(it)+'</span>'
+        +'<span style="min-width:0;flex:1;"><span style="display:block;font-size:14px;font-weight:800;word-break:break-word;">'+escapeHtml(it.title)+'</span>'
+        +(meta?'<span style="display:block;font-size:11px;opacity:.8;">'+meta+'</span>':'')
+        +(it.description?'<span style="display:block;font-size:12px;opacity:.9;margin-top:2px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(it.description)+'</span>':'')
+        +'</span><span style="font-size:16px;flex:none;">↗</span></a>';
+    }).join('')+'</div>';
 }

@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.27';
+var APP_VER='8.28';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.27">
+<link rel="stylesheet" href="style.css?v=8.28">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -828,6 +828,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       </svg>
       ตรวจสอบงาน
     </div>
+    <div class="sidebar-nav-item" onclick="showAP('media',this)" id="snav-media">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H19"/></svg>
+      คลังสื่อ
+    </div>
     <div class="sidebar-nav-item" onclick="showAP('manage',this)" id="snav-manage">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="12" cy="12" r="3"/>
@@ -1041,6 +1045,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <button type="button" onclick="openCodeModal()" id="qr-gen-small-btn" title="สร้าง/พิมพ์ QR Code และ Barcode ของนักเรียน"
         style="flex:none;padding:6px 12px;font-size:12px;font-weight:700;line-height:1.35;border-radius:14px;border:2px solid #14B8A6;background:#fff;color:#0D9488;cursor:pointer;font-family:Sarabun,sans-serif;text-align:center;">🔲 สร้าง<br>QR / Barcode</button>
       </div>
+      <button onclick="showAP('media',document.getElementById('snav-media')||document.getElementById('snav-dash'))" id="media-dash-btn"
+        style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#8B5CF6,#6D28D9);color:#fff;box-shadow:0 4px 16px rgba(124,58,237,0.3);">📚 คลังสื่อ (เก็บและแชร์สื่อการสอน)</button>
     <div id="dash-export-row" style="display:flex;gap:10px;">
       <button class="export-btn export-btn-pdf" onclick="openExportModal('pdf')" style="flex:1;justify-content:center;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -1092,6 +1098,20 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     </div>
     <div id="stu-list"></div>
     <div id="detail-panel" style="display:none;"></div>
+  </div>
+
+  <div id="ap-media" class="page">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+      <div style="font-size:18px;font-weight:800;color:var(--text);">📚 คลังสื่อ</div>
+      <button type="button" onclick="mediaOpenAdd()" style="padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;border:none;background:#0D9488;color:#fff;cursor:pointer;font-family:Sarabun,sans-serif;">+ เพิ่มสื่อ</button>
+    </div>
+    <div id="media-quota" style="margin-bottom:10px;"></div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button type="button" id="mtab-mine" onclick="mediaSetTab('mine')" style="flex:1;padding:9px 6px;font-size:14px;font-weight:700;border-radius:12px;border:1.5px solid var(--border);cursor:pointer;font-family:Sarabun,sans-serif;">ของฉัน</button>
+      <button type="button" id="mtab-recv" onclick="mediaSetTab('recv')" style="flex:1;padding:9px 6px;font-size:14px;font-weight:700;border-radius:12px;border:1.5px solid var(--border);cursor:pointer;font-family:Sarabun,sans-serif;">แชร์ให้ฉัน <span id="media-recv-badge"></span></button>
+    </div>
+    <input type="search" id="media-q" placeholder="🔍 ค้นหาชื่อสื่อ วิชา ระดับชั้น..." oninput="mediaSetQ(this.value)" style="font-size:15px;margin-bottom:10px;">
+    <div id="media-list"></div>
   </div>
 
   <div id="ap-manage" class="page">
@@ -1933,6 +1953,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     </div>
     </div>
     <div id="stu-online-box"></div>
+    <div id="stu-media-box"></div>
     <div id="stu-content"></div>
   </div>
 </div>
@@ -2452,7 +2473,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.27"></script>
+<script src="app.js?v=8.28"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
