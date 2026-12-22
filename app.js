@@ -974,6 +974,7 @@ function showScreen(id){
   if('scrollRestoration' in history) history.scrollRestoration='manual';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
   document.getElementById(id).classList.add('on');
+  if(id!=='s-stu'){document.body.style.background='';document.documentElement.style.background='';}
   document.documentElement.scrollTop=0;
   document.body.scrollTop=0;
 }
@@ -2109,8 +2110,8 @@ function _stuMix(h,t,f){var a=[1,3,5].map(function(i){return parseInt(h.substr(i
 function _stuLum(h){var c=[1,3,5].map(function(i){var v=parseInt(h.substr(i,2),16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];}
 function stuAvIdx(sid){return _stuHash('a'+stuAvatarSeed(sid))%STU_AV_N;}
 function stuAvTheme(sid){var base=STU_AV_COL[stuAvIdx(sid)]||'#7C3AED',c=base,n=0;while(1.05/(_stuLum(c)+0.05)<2.8&&n<8){c=_stuMix(c,'#000000',0.12);n++;}
-  return {c1:c,c2:_stuMix(c,'#000000',0.22),tint:_stuMix(base,'#FFFFFF',0.78),shadow:'rgba('+[1,3,5].map(function(i){return parseInt(c.substr(i,2),16);}).join(',')+',0.32)'};}
-function stuApplyAvTheme(sid){var sl=document.getElementById('stu-score-slot');if(!sl)return;var t=stuAvTheme(sid);sl.style.setProperty('--term-hero','linear-gradient(135deg,'+t.c1+','+t.c2+')');sl.style.setProperty('--av-shadow',t.shadow);}
+  return {c1:c,c2:_stuMix(c,'#000000',0.22),tint:_stuMix(base,'#FFFFFF',0.78),page:_stuMix(base,'#FFFFFF',0.9),shadow:'rgba('+[1,3,5].map(function(i){return parseInt(c.substr(i,2),16);}).join(',')+',0.32)'};}
+function stuApplyAvTheme(sid){var sl=document.getElementById('stu-score-slot');if(!sl)return;var t=stuAvTheme(sid);sl.style.setProperty('--term-hero','linear-gradient(135deg,'+t.c1+','+t.c2+')');sl.style.setProperty('--av-shadow',t.shadow);document.body.style.background=t.page;document.documentElement.style.background=t.page;}
 var STU_AV_BG=[['#FDE68A','#F59E0B'],['#BFDBFE','#3B82F6'],['#FBCFE8','#EC4899'],['#BBF7D0','#22C55E'],['#DDD6FE','#8B5CF6'],['#FECACA','#EF4444'],['#A5F3FC','#06B6D4'],['#FED7AA','#F97316']];
 function _stuHash(str){var h=2166136261;str=String(str);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function _stuAvKey(sid){return 'tg_avatar_'+(_currentStuTeacher?_currentStuTeacher.id:'')+'_'+sid;}
