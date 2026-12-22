@@ -6966,10 +6966,20 @@ function _agWeekNo(ds){
   var f=_agDateObj(cols[0].date),wd=(f.getDay()+6)%7;f.setDate(f.getDate()-wd);   // จันทร์ของสัปดาห์แรก
   return Math.floor((_agDateObj(ds)-f)/604800000)+1;
 }
-function _agN(c){return Math.max(1,parseInt(c.n)||1);}
+function _agN(c){if(c&&c.hol)return 0;return Math.max(1,parseInt(c.n)||1);}
+function _agBands(){
+  var cols=_ag.data.cols,m={},i=0;
+  while(i<cols.length){
+    if(cols[i].hol){var j=i;while(j+1<cols.length&&cols[j+1].hol&&cols[j+1].hol===cols[i].hol)j++;
+      m[cols[i].id]={n:j-i+1,name:cols[i].hol};for(var k=i+1;k<=j;k++)m[cols[k].id]={skip:1};i=j+1;}
+    else i++;
+  }
+  return m;
+}
 function _agHours(){var h=0;_ag.data.cols.forEach(function(c){h+=_agN(c);});return h;}
-function _agHrLabel(i){var st=1;for(var k=0;k<i;k++)st+=_agN(_ag.data.cols[k]);var n=_agN(_ag.data.cols[i]);return n===1?String(st):(n===2?st+'⧄'+(st+1):st+'⧄'+(st+n-1));}
+function _agHrLabel(i){if(_ag.data.cols[i].hol)return 'หยุด';var st=1;for(var k=0;k<i;k++)st+=_agN(_ag.data.cols[k]);var n=_agN(_ag.data.cols[i]);return n===1?String(st):(n===2?st+'⧄'+(st+1):st+'⧄'+(st+n-1));}
 function _agHrCell(i,h,fs){
+  if(_ag.data.cols[i].hol)return '<span style="color:#64748B;">หยุด</span>';
   var n=_agN(_ag.data.cols[i]);
   if(n===1)return _agHrLabel(i);
   var st=1;for(var k=0;k<i;k++)st+=_agN(_ag.data.cols[k]);
@@ -7092,6 +7102,8 @@ function _agTableHTML(){
   var cols=_ag.data.cols,stus=_agStudents();
   var b='border:1px solid #94A3B8;',th=b+'padding:2px;text-align:center;font-size:11px;background:#F1F5F9;font-weight:700;position:sticky;top:0;z-index:2;';
   var w='min-width:32px;width:32px;';
+  var bands=_agBands();
+  var holW=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'min-width:56px;width:56px;':null;};
   var mo='',wk='',dy='',hr='';
   var mgroups=[];
   cols.forEach(function(c){var m=_agDateObj(c.date).getMonth()+1;if(mgroups.length&&mgroups[mgroups.length-1].m===m)mgroups[mgroups.length-1].n++;else mgroups.push({m:m,n:1});});
@@ -7100,8 +7112,8 @@ function _agTableHTML(){
   var ths=function(top){return th.replace('top:0','top:'+top+'px');};
   mo=mgroups.map(function(g){return '<th colspan="'+g.n+'" style="'+ths(0)+'">'+g.m+'</th>';}).join('');
   wk=wgroups.map(function(g){return '<th colspan="'+g.n+'" style="'+ths(22)+'">'+g.k+'</th>';}).join('');
-  dy=cols.map(function(c){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(44)+'cursor:pointer;'+(_agN(c)>1?'min-width:46px;width:46px;':w)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  hr=cols.map(function(c,i){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(66)+'cursor:pointer;white-space:nowrap;'+(_agN(c)>1?'padding:0;':'')+'">'+_agHrCell(i,'30px','11px')+'</th>';}).join('');
+  dy=cols.map(function(c){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(44)+'cursor:pointer;'+(holW(c)||(_agN(c)>1?'min-width:46px;width:46px;':w))+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
+  hr=cols.map(function(c,i){return '<th onclick="_agOpenColModal(\''+c.id+'\')" style="'+ths(66)+'cursor:pointer;white-space:nowrap;'+(holW(c)||'')+(_agN(c)>1?'padding:0;':'')+'">'+_agHrCell(i,'30px','11px')+'</th>';}).join('');
   var fixed=function(rows,label,sticky){return '';};
   var left='<th rowspan="4" style="'+th+'min-width:34px;left:0;z-index:4;">เลขที่</th><th rowspan="4" style="'+th+'min-width:58px;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+th+'min-width:150px;left:34px;z-index:4;">ชื่อ - สกุล</th>';
   var lab=function(t,top){return '';};
@@ -7113,9 +7125,12 @@ function _agTableHTML(){
    +'<tr><th style="'+ths(22)+'text-align:right;padding-right:4px;">สัปดาห์ที่</th>'+wk+'</tr>'
    +'<tr><th style="'+ths(44)+'text-align:right;padding-right:4px;">วันที่</th>'+dy+'</tr>'
    +'<tr><th style="'+ths(66)+'text-align:right;padding-right:4px;">ชั่วโมงที่</th>'+hr+'</tr></thead>';
-  var body='<tbody>'+stus.map(function(s){
+  var body='<tbody>'+stus.map(function(s,ri){
     var t=_agTotals(s.id),n=cols.length;
-    var cells=cols.map(function(c){var m=_agMark(s.id,c.id);
+    var cells=cols.map(function(c){
+      if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';
+        return '<td colspan="'+bd.n+'" rowspan="'+stus.length+'" style="'+b+'background:#F1F5F9;color:#64748B;font-weight:700;font-size:13px;text-align:center;vertical-align:top;padding:0 2px;line-height:1.25;"><div style="position:sticky;top:96px;padding:8px 2px;">'+escapeHtml(bd.name)+'</div></td>';}
+      var m=_agMark(s.id,c.id);
       return '<td id="agc_'+s.id+'_'+c.id+'" onclick="_agCycle(\''+s.id+'\',\''+c.id+'\')" style="'+b+'height:34px;text-align:center;cursor:pointer;user-select:none;font-size:15px;color:'+_AG_CLR[m]+';background:'+_AG_BG[m]+';font-weight:'+(m==='p'?'400':'800')+';">'+_AG_SYM[m]+'</td>';}).join('');
     var sb='position:sticky;background:#fff;z-index:1;';
     return '<tr><td style="'+b+'text-align:center;font-size:12px;'+sb+'left:0;">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+b+'text-align:center;font-size:12px;">'+escapeHtml(String(s.id))+'</td><td style="'+b+'padding:2px 6px;font-size:13px;white-space:nowrap;'+sb+'left:34px;">'+escapeHtml(s.name)+'</td><td style="'+b+'background:#F8FAFC;"></td>'+cells
@@ -7167,15 +7182,59 @@ async function _agDeleteSubject(){
   _ag.subjects[_ag.room]=list.filter(function(x){return x.id!==cur.id;});
   await _agSaveSubjects();_ag.sid='';_agPickSubject();await _agLoadData();_agCloseModal();_agRender();
 }
+var _agTy='h';
+function _agSetTy(t){
+  _agTy=t;
+  var a=document.getElementById('ag-ty-h'),o=document.getElementById('ag-ty-o');
+  var st=function(e,bg,fg,bc){if(e){e.style.background=bg;e.style.color=fg;e.style.borderColor=bc;}};
+  if(t==='h')st(a,'#DBEAFE','#1D4ED8','#93C5FD');else st(a,'#fff','#334155','#CBD5E1');
+  if(t==='hol')st(o,'#FEF3C7','#B45309','#FCD34D');else st(o,'#fff','#334155','#CBD5E1');
+  var bh=document.getElementById('ag-box-h'),bo=document.getElementById('ag-box-o');
+  if(bh)bh.style.display=t==='h'?'':'none';if(bo)bo.style.display=t==='hol'?'':'none';
+  _agHolUpdate();
+}
+function _agHolDates(){
+  var f=document.getElementById('ag-cd').value,te=document.getElementById('ag-ct');
+  var t=te&&te.value?te.value:f;
+  if(!f)return [];
+  if(t===f||t<f)return [f];
+  var wds=[].slice.call(document.querySelectorAll('.ag-hwd.on')).map(function(b){return parseInt(b.dataset.wd);});
+  var out=[],d=_agDateObj(f),end=_agDateObj(t),n=0;
+  while(d<=end&&n<400){
+    if(wds.indexOf(d.getDay())>=0)out.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));
+    d.setDate(d.getDate()+1);n++;
+  }
+  return out;
+}
+function _agHolUpdate(){
+  var el=document.getElementById('ag-hsum');if(!el||!document.getElementById('ag-ct'))return;
+  if(_agTy!=='hol'){el.style.display='none';return;}
+  var ds=_agHolDates(),have={};
+  _ag.data.cols.forEach(function(c){have[c.date]=c;});
+  var conv=ds.filter(function(x){return have[x]&&!have[x].hol;}).length;
+  el.style.display='';
+  el.innerHTML='ไม่นับเป็นชั่วโมงเรียน · '+(ds.length?('ลงตาราง <b>'+ds.length+' วัน</b>'+(conv?'<br><span style="color:#B45309;">'+conv+' วันมีคอลัมน์เรียนอยู่แล้ว จะเปลี่ยนเป็นวันหยุด</span>':'')):'<span style="color:#B91C1C;">ไม่มีวันที่ตรงกับวันที่เลือก</span>');
+}
+function _agHolToggle(b){b.classList.toggle('on');var on=b.classList.contains('on');b.style.background=on?'#DBEAFE':'#fff';b.style.color=on?'#1D4ED8':'#334155';b.style.borderColor=on?'#93C5FD':'#CBD5E1';_agHolUpdate();}
 function _agOpenColModal(cid){
   var c=cid?_ag.data.cols.filter(function(x){return x.id===cid;})[0]:null;
-  var last=_ag.data.cols.length?_ag.data.cols[_ag.data.cols.length-1].date:_agToday();
-  _agModal('<div style="font-size:16px;font-weight:800;margin-bottom:8px;">'+(c?'ชั่วโมงที่ '+_agHrLabel(_ag.data.cols.indexOf(c)):'＋ เพิ่มชั่วโมงเรียน')+'</div>'
-   +'<label style="font-size:13px;font-weight:700;">วันที่เรียน</label><input type="date" id="ag-cd" value="'+(c?c.date:_agToday())+'" style="'+_agIn+'">'
-   +'<label style="font-size:13px;font-weight:700;">จำนวนชั่วโมงในวันนี้ (คาบคู่ = 1 ช่อง ⧄)</label><select id="ag-cn" style="'+_agIn+'">'+[1,2,3].map(function(k){var cur=c?_agN(c):1;return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+(k===1?'1 ชั่วโมง (คาบเดี่ยว)':k===2?'2 ชั่วโมง (คาบคู่ ⧄)':'3 ชั่วโมง ⧄')+'</option>';}).join('')+'</select>'
+  var tyBtn='flex:1;height:40px;border-radius:10px;border:1.5px solid #CBD5E1;font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;';
+  var wset={};_ag.data.cols.forEach(function(x){if(!x.hol)wset[_agDateObj(x.date).getDay()]=1;});
+  var any=Object.keys(wset).length>0;
+  var days=[['จ',1],['อ',2],['พ',3],['พฤ',4],['ศ',5]];
+  var title=c?(c.hol?'วันหยุด · '+escapeHtml(c.hol):'ชั่วโมงที่ '+_agHrLabel(_ag.data.cols.indexOf(c))):'＋ เพิ่มวันที่ในตาราง';
+  _agModal('<div style="font-size:16px;font-weight:800;margin-bottom:8px;">'+title+'</div>'
+   +'<div style="display:flex;gap:6px;margin-bottom:10px;"><button type="button" id="ag-ty-h" onclick="_agSetTy(\'h\')" style="'+tyBtn+'">ชั่วโมงเรียน</button><button type="button" id="ag-ty-o" onclick="_agSetTy(\'hol\')" style="'+tyBtn+'">วันหยุด</button></div>'
+   +'<label style="font-size:13px;font-weight:700;" id="ag-dl">วันที่</label><input type="date" id="ag-cd" value="'+(c?c.date:_agToday())+'" onchange="_agHolUpdate()" style="'+_agIn+'">'
+   +'<div id="ag-box-h"><label style="font-size:13px;font-weight:700;">จำนวนชั่วโมงในวันนี้ (คาบคู่ = 1 ช่อง ⧄)</label><select id="ag-cn" style="'+_agIn+'">'+[1,2,3].map(function(k){var cur=c&&!c.hol?_agN(c):1;return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+(k===1?'1 ชั่วโมง (คาบเดี่ยว)':k===2?'2 ชั่วโมง (คาบคู่ ⧄)':'3 ชั่วโมง ⧄')+'</option>';}).join('')+'</select></div>'
+   +'<div id="ag-box-o" style="display:none;"><label style="font-size:13px;font-weight:700;">ชื่อวันหยุด</label><input id="ag-hn" value="'+(c&&c.hol?escapeHtml(c.hol):'')+'" placeholder="เช่น วันสงกรานต์" style="'+_agIn+'">'
+   +(c?'':'<label style="font-size:13px;font-weight:700;">ถึงวันที่ (ถ้าหยุดหลายวัน)</label><input type="date" id="ag-ct" onchange="_agHolUpdate()" style="'+_agIn+'">'
+     +'<label style="font-size:13px;font-weight:700;">วันที่ลงในตาราง</label><div style="display:flex;gap:6px;margin:4px 0 10px;">'+days.map(function(d){var on=any?!!wset[d[1]]:true;return '<button type="button" class="ag-hwd'+(on?' on':'')+'" data-wd="'+d[1]+'" onclick="_agHolToggle(this)" style="flex:1;height:38px;border-radius:10px;border:1.5px solid '+(on?'#93C5FD':'#CBD5E1')+';background:'+(on?'#DBEAFE':'#fff')+';color:'+(on?'#1D4ED8':'#334155')+';font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;">'+d[0]+'</button>';}).join('')+'</div>')
+   +'<div id="ag-hsum" style="background:#F1F5F9;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;"></div></div>'
    +'<div style="display:flex;gap:8px;margin-bottom:8px;"><button onclick="_agSaveCol(\''+(c?c.id:'')+'\')" style="'+_agBtn+'background:#2563EB;color:#fff;">'+(c?'บันทึก':'เพิ่ม')+'</button></div>'
-   +(c?'<div style="display:flex;gap:8px;"><button onclick="_agClearCol(\''+c.id+'\')" style="'+_agBtn+'background:#ECFDF5;color:#15803D;">ล้างเป็นมาทุกคน</button><button onclick="_agDeleteCol(\''+c.id+'\')" style="'+_agBtn+'background:#FEE2E2;color:#B91C1C;">ลบคอลัมน์</button></div>':'')
+   +(c?'<div style="display:flex;gap:8px;">'+(c.hol?'':'<button onclick="_agClearCol(\''+c.id+'\')" style="'+_agBtn+'background:#ECFDF5;color:#15803D;">ล้างเป็นมาทุกคน</button>')+'<button onclick="_agDeleteCol(\''+c.id+'\')" style="'+_agBtn+'background:#FEE2E2;color:#B91C1C;">ลบคอลัมน์</button></div>':'')
    +'<button onclick="_agCloseModal()" style="'+_agBtn+'background:#F1F5F9;width:100%;margin-top:8px;">ปิด</button>');
+  _agSetTy(c&&c.hol?'hol':'h');
 }
 function _agBulkDates(){
   var f=document.getElementById('ag-bf').value,t=document.getElementById('ag-bt').value;
@@ -7222,11 +7281,34 @@ function _agBulkSave(){
   _agSortCols();_agCloseModal();_agRender();_agScheduleSave();
   toast('เพิ่มแล้ว '+add.length+' คอลัมน์','ok');
 }
+function _agClearMarks(cid){var m=_ag.data.marks;Object.keys(m).forEach(function(sid){delete m[sid][cid];if(!Object.keys(m[sid]).length)delete m[sid];});}
+function _agMarkCount(cid){var m=_ag.data.marks;return Object.keys(m).filter(function(sid){return m[sid][cid];}).length;}
 function _agSaveCol(cid){
   var date=document.getElementById('ag-cd').value;if(!date){toast('กรุณาเลือกวันที่','warn');return;}
   var d=_ag.data;
+  if(_agTy==='hol'){
+    var name=document.getElementById('ag-hn').value.trim();
+    if(!name){toast('กรุณากรอกชื่อวันหยุด','warn');return;}
+    if(cid){
+      var c=d.cols.filter(function(x){return x.id===cid;})[0];if(!c)return;
+      var mk=c.hol?0:_agMarkCount(cid);
+      if(mk&&!confirm('เปลี่ยนเป็นวันหยุด? บันทึกขาด/ลา/สาย '+mk+' คนในคอลัมน์นี้จะหายไป'))return;
+      _agClearMarks(cid);c.hol=name;c.date=date;delete c.n;
+    }else{
+      var ds=_agHolDates();
+      if(!ds.length){toast('ไม่มีวันที่ตรงกับวันที่เลือก','warn');return;}
+      var byDate={};d.cols.forEach(function(x){byDate[x.date]=x;});
+      var lost=0;ds.forEach(function(x){var e=byDate[x];if(e&&!e.hol)lost+=_agMarkCount(e.id);});
+      if(lost&&!confirm('บางวันมีบันทึกเช็คชื่อแล้ว ('+lost+' รายการ) จะหายไปเมื่อเปลี่ยนเป็นวันหยุด ยืนยัน?'))return;
+      ds.forEach(function(x){var e=byDate[x];
+        if(e){_agClearMarks(e.id);e.hol=name;delete e.n;}
+        else d.cols.push({id:'c'+(d.nextId++),date:x,hol:name});});
+    }
+    _agSortCols();_agCloseModal();_agRender();_agScheduleSave();
+    return;
+  }
   var n=parseInt(document.getElementById('ag-cn').value)||1;
-  if(cid){d.cols.filter(function(x){return x.id===cid;}).forEach(function(c){c.date=date;if(n>1)c.n=n;else delete c.n;});}
+  if(cid){d.cols.filter(function(x){return x.id===cid;}).forEach(function(c){c.date=date;delete c.hol;if(n>1)c.n=n;else delete c.n;});}
   else{var nc={id:'c'+(d.nextId++),date:date};if(n>1)nc.n=n;d.cols.push(nc);}
   _agSortCols();_agCloseModal();_agRender();_agScheduleSave();
 }
@@ -7236,7 +7318,7 @@ function _agClearCol(cid){
 }
 function _agDeleteCol(cid){
   var d=_ag.data,i=d.cols.findIndex(function(x){return x.id===cid;}),marked=Object.keys(d.marks).filter(function(sid){return d.marks[sid][cid];}).length;
-  if(!confirm('ลบชั่วโมงที่ '+_agHrLabel(i)+' ?'+(marked?'\n\n⚠️ มีบันทึกขาด/ลา/สาย '+marked+' คนในคอลัมน์นี้ที่จะหายไป':'')))return;
+  if(!confirm((d.cols[i]&&d.cols[i].hol?'ลบวันหยุด "'+d.cols[i].hol+'" ':'ลบชั่วโมงที่ '+_agHrLabel(i))+' ?'+(marked?'\n\n⚠️ มีบันทึกขาด/ลา/สาย '+marked+' คนในคอลัมน์นี้ที่จะหายไป':'')))return;
   d.cols.splice(i,1);Object.keys(d.marks).forEach(function(sid){delete d.marks[sid][cid];if(!Object.keys(d.marks[sid]).length)delete d.marks[sid];});
   _agCloseModal();_agRender();_agScheduleSave();
 }
@@ -7250,17 +7332,20 @@ function _agHeadInfo(){
 }
 function _agExportPDF(){
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
-  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents();
+  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),bands=_agBands();
   var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:7mm;min-width:7mm;max-width:7mm;';
   var grp=function(arr,keyf){var o=[];arr.forEach(function(c){var k=keyf(c);if(o.length&&o[o.length-1].k===k)o[o.length-1].n++;else o.push({k:k,n:1});});return o;};
   var mo=grp(cols,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
   var wk=grp(cols,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
-  var dy=cols.map(function(c){return '<th style="'+b+cw+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  var hr=cols.map(function(c,i){return '<th style="'+b+cw+'padding:0;">'+_agHrCell(i,'7mm','7pt')+'</th>';}).join('');
-  var rows=stus.map(function(s){
+  var cwf=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'width:15mm;min-width:15mm;max-width:15mm;':cw;};
+  var dy=cols.map(function(c){return '<th style="'+b+cwf(c)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
+  var hr=cols.map(function(c,i){return '<th style="'+b+cwf(c)+'padding:0;">'+_agHrCell(i,'7mm','7pt')+'</th>';}).join('');
+  var rows=stus.map(function(s,ri){
     var t=_agTotals(s.id);
     return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
-     +cols.map(function(c){var m=_agMark(s.id,c.id);return '<td style="'+td+'">'+_AG_SYM[m]+'</td>';}).join('')
+     +cols.map(function(c){
+       if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';return '<td colspan="'+bd.n+'" rowspan="'+stus.length+'" style="'+b+'background:#E5E7EB;text-align:center;vertical-align:middle;font-size:10pt;font-weight:700;line-height:1.25;padding:1mm;">'+escapeHtml(bd.name)+'</td>';}
+       var m=_agMark(s.id,c.id);return '<td style="'+td+'">'+_AG_SYM[m]+'</td>';}).join('')
      +['p','l','s','k','x'].map(function(k){return '<td style="'+td+'">'+t[k]+'</td>';}).join('')+'</tr>';
   }).join('');
   var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;width:100%;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;}</style></head><body>'
@@ -7280,7 +7365,7 @@ function _agExportPDF(){
 function _agExportExcel(){
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   if(typeof XLSX==='undefined'){toast('ไม่พบไลบรารี Excel','err');return;}
-  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),nc=cols.length;
+  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),nc=cols.length,bands=_agBands();
   var aoa=[];
   aoa.push(['แบบบันทึกเวลาเรียน '+I.school+'  ภาคเรียนที่ '+I.term+' / '+I.year]);
   aoa.push(['ชั้น '+_ag.room+'  รายวิชา '+I.sub.name+'  รหัสวิชา '+(I.sub.code||'')]);
@@ -7290,11 +7375,12 @@ function _agExportExcel(){
   aoa.push(pad.concat(['สัปดาห์ที่']).concat(cols.map(function(c){return _agWeekNo(c.date);})));
   aoa.push(pad.concat(['วันที่']).concat(cols.map(function(c){return _agDateObj(c.date).getDate();})));
   aoa.push(pad.concat(['ชั่วโมงที่']).concat(cols.map(function(c,i){return _agHrLabel(i);})).concat(['ม','ส','ป','ก','ข','ร้อยละ']));
-  stus.forEach(function(s){var t=_agTotals(s.id);
-    aoa.push([stuNo(s)||'',s.id,s.name,''].concat(cols.map(function(c){return _AG_SYM[_agMark(s.id,c.id)];})).concat([t.p,t.l,t.s,t.k,t.x,_agHours()?Math.round(((t.p+t.l)/_agHours())*1000)/10:'']));});
+  stus.forEach(function(s,ri){var t=_agTotals(s.id);
+    aoa.push([stuNo(s)||'',s.id,s.name,''].concat(cols.map(function(c){if(c.hol){var bd=bands[c.id];return (ri===0&&!bd.skip)?bd.name:'';}return _AG_SYM[_agMark(s.id,c.id)];})).concat([t.p,t.l,t.s,t.k,t.x,_agHours()?Math.round(((t.p+t.l)/_agHours())*1000)/10:'']));});
   var ws=XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols']=[{wch:6},{wch:12},{wch:30},{wch:10}].concat(cols.map(function(){return {wch:5};})).concat([{wch:5},{wch:5},{wch:5},{wch:5},{wch:5},{wch:8}]);
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:4+nc+5}},{s:{r:1,c:0},e:{r:1,c:4+nc+5}}];
+  if(stus.length)cols.forEach(function(c,i){var bd=c.hol&&bands[c.id];if(bd&&!bd.skip)ws['!merges'].push({s:{r:7,c:4+i},e:{r:7+stus.length-1,c:4+i+bd.n-1}});});
   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'เช็คชื่อ');
   var safe=function(x){return String(x).replace(/[\\\/:*?"<>|]/g,'-');};
   XLSX.writeFile(wb,'เช็คชื่อ_'+safe(_ag.room)+'_'+safe(I.sub.code||I.sub.name)+'_เทอม'+I.term+'.xlsx');
