@@ -2218,7 +2218,7 @@ function renderStudentView(s, stuDB){
   (function(){
     var ring=(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff';
     var bdg=(done.length&&done.length===roomHWs.length)?'🏅':'';
-    var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?58:48,ring,bdg);
+    var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?110:84,ring,bdg);
     var sl=document.getElementById('stu-score-slot');
     if(sl)sl.innerHTML='<div class="score-hero"><div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>'
       +'<div class="score-hero-num">'+totalScore+'<span>/'+totalMax+'</span></div>'

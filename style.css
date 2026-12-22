@@ -725,7 +725,7 @@ input.ios-sw:checked::after{transform:translateX(20px);}
 
 
 /* ===== หน้านักเรียน: จัดเลย์เอาต์ใหม่ ===== */
-.stu-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;margin-bottom:12px;}
+.stu-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin-bottom:12px;}
 .stu-card{background:#fff;border:1.5px solid var(--border);border-radius:16px;padding:10px 12px;min-width:0;}
 #stu-ctrl-box #stu-help-box button{margin-bottom:0!important;padding:8px 6px!important;font-size:13px!important;border-radius:10px!important;}
 #stu-ctrl-box #stu-term-tab-bar{margin-bottom:0!important;}
