@@ -10210,3 +10210,54 @@ function setLoginTab(t,noSave){
   if(!noSave){try{localStorage.setItem('tg_login_tab',t);}catch(e){}}
 }
 (function(){var t='stu';try{t=localStorage.getItem('tg_login_tab')||'stu';}catch(e){}setLoginTab(t,true);})();
+
+/* ===== สลับอิโมจิเป็นรูปไอคอนการ์ตูน (แสดงผลเท่านั้น) ===== */
+(function(){
+  var MAP={'📚':'bookstack','📖':'openbook','📘':'openbook','📝':'notebook','🎓':'gradcap','🏆':'trophy','🏅':'medal','⏰':'alarm','⏱':'alarm','🕐':'alarm','🧮':'calculator','💻':'laptop','✏':'pencil','🖊':'pen','📋':'clipboard','📅':'calendar','🗓':'calendar','⏳':'hourglass','📢':'megaphone','🔔':'bell','🎯':'target','🎁':'gift','📄':'paper','📎':'clip','📐':'triangle','📏':'ruler','✂':'scissors','📌':'pushpin','🎧':'headphones','💡':'lamp','☕':'coffee','📑':'sticky','🎒':'pencilcase'};
+  var keys=Object.keys(MAP),RE=new RegExp('('+keys.join('|')+')\uFE0F?','g'),TEST=new RegExp('('+keys.join('|')+')'),FAILED={};
+  var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,OPTION:1,SELECT:1,TITLE:1,INPUT:1,NOSCRIPT:1,CANVAS:1};
+  function okParent(n){var p=n.parentNode;return p&&!SKIP[p.nodeName]&&!(p.isContentEditable);}
+  function swapText(tn){
+    var s=tn.nodeValue;if(!s||!TEST.test(s)||!okParent(tn))return;
+    var frag=document.createDocumentFragment(),last=0,m,any=false;RE.lastIndex=0;
+    while((m=RE.exec(s))){
+      var e=m[1],name=MAP[e];if(FAILED[name])continue;
+      if(m.index>last)frag.appendChild(document.createTextNode(s.slice(last,m.index)));
+      var im=document.createElement('img');im.className='ic';im.alt=e;im.draggable=false;im.setAttribute('data-e',e);
+      im.onerror=(function(n,emo,node){return function(){FAILED[n]=1;if(node.parentNode)node.parentNode.replaceChild(document.createTextNode(emo),node);};})(name,e,im);
+      im.src='icons/'+name+'.png';frag.appendChild(im);last=m.index+m[0].length;any=true;
+    }
+    if(!any)return;
+    if(last<s.length)frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag,tn);
+  }
+  function walk(root){
+    if(!root)return;
+    if(root.nodeType===3){swapText(root);return;}
+    if(root.nodeType!==1||SKIP[root.nodeName])return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),list=[],n;
+    while((n=w.nextNode()))list.push(n);
+    for(var i=0;i<list.length;i++)swapText(list[i]);
+  }
+  var pending=[],sched=false,mo;
+  function flush(){
+    sched=false;var items=pending;pending=[];
+    mo.disconnect();
+    try{for(var i=0;i<items.length;i++){if(items[i].isConnected!==false)walk(items[i]);}}catch(e){}
+    mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  function start(){
+    if(!document.body)return;
+    mo=new MutationObserver(function(ms){
+      for(var i=0;i<ms.length;i++){var m=ms[i];
+        if(m.type==='characterData')pending.push(m.target);
+        else for(var j=0;j<m.addedNodes.length;j++)pending.push(m.addedNodes[j]);
+      }
+      if(!sched&&pending.length){sched=true;(window.requestAnimationFrame||setTimeout)(flush);}
+    });
+    walk(document.body);
+    mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+  window.swapEmojiIcons=function(r){walk(r||document.body);};
+})();

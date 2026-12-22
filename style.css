@@ -777,3 +777,6 @@ input.ios-sw:checked::after{transform:translateX(20px);}
   #stu-teacher-slot>div:nth-child(3){grid-column:2;align-self:start;font-size:14px!important;}
   #stu-ctrl-box{grid-column:3;grid-row:2;padding:12px 14px!important;gap:8px!important;}
 }
+
+/* รูปไอคอนการ์ตูนแทนอิโมจิ */
+img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;display:inline-block;margin:0 .08em;-webkit-user-drag:none;user-select:none;}
