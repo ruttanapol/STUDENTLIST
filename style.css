@@ -716,3 +716,9 @@ a[download]:active { transform:scale(0.96); }
   #s-admin #topbar-term-badge span{white-space:nowrap;}
   #s-admin .bnav{position:fixed;left:0;right:0;bottom:0;z-index:50;}
 }
+
+/* สวิตช์สไตล์ iOS */
+input.ios-sw{-webkit-appearance:none;appearance:none;flex:none;width:51px!important;min-width:51px;height:31px!important;min-height:0!important;padding:0!important;margin:0;border:none!important;border-radius:16px;background:#E5E5EA;position:relative;cursor:pointer;transition:background .25s;outline:none;box-shadow:none!important;}
+input.ios-sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .25s;}
+input.ios-sw:checked{background:#67C46A;}
+input.ios-sw:checked::after{transform:translateX(20px);}
