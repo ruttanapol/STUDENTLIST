@@ -747,7 +747,9 @@ function updateTopbarAvatar(url) {
   const el = document.getElementById('teacher-topbar-avatar');
   if(!el) return;
   if(url) {
-    el.innerHTML = `<img src="${url}" style="width:36px;height:36px;border-radius:10px;object-fit:cover;">`;
+    if(typeof CURRENT_TEACHER!=='undefined'&&CURRENT_TEACHER)CURRENT_TEACHER.avatar_url=url;
+    el.innerHTML = `<img src="${url}" style="width:36px;height:36px;border-radius:10px;object-fit:cover;background:rgba(255,255,255,.35);">`;
+    try{teacherApplyBg();teacherProfileCardRender();}catch(e){}
   }
 }
 async function sbDeleteStudent(id) {
@@ -975,6 +977,7 @@ function showScreen(id){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
   document.getElementById(id).classList.add('on');
   if(id!=='s-stu'){document.body.style.background='';document.documentElement.style.background='';}
+  if(id==='s-admin'){try{teacherApplyBg();}catch(e){}}
   document.documentElement.scrollTop=0;
   document.body.scrollTop=0;
 }
@@ -1281,6 +1284,7 @@ const prev = document.getElementById('profile-avatar-preview');
 if(data.avatar_url) {
   prev.innerHTML = `<img src="${data.avatar_url}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;">`;
 }
+    _profileChar='';profileCharRender(data.avatar_url);
     document.getElementById('profile-err').textContent='';
     document.getElementById('profile-success').style.display='none';
     document.getElementById('teacher-profile-modal').style.display='flex';
@@ -1329,6 +1333,11 @@ if(avatarFile) {
     updateTopbarAvatar(avatarUrl);
   }
 }
+    if(!avatarFile&&_profileChar){
+      const {error:ce}=await SB.from('teachers').update({avatar_url:_profileChar}).eq('id',CURRENT_TEACHER.id);
+      if(ce){errEl.textContent='บันทึกรูปการ์ตูนไม่สำเร็จ: '+ce.message;}
+      else{CURRENT_TEACHER.avatar_url=_profileChar;updateTopbarAvatar(_profileChar);_profileChar='';}
+    }
     CURRENT_TEACHER.display_name=displayName;
     document.getElementById('teacher-topbar-name').textContent=displayName;
     document.getElementById('profile-display-name').value=displayName;
@@ -4439,6 +4448,7 @@ function previewRegAvatar(e) {
   if(!file) return;
   if(!AVATAR_ALLOWED.includes(file.type)){toast('อนุญาตเฉพาะ JPG/PNG','err');return;}
   if(file.size > AVATAR_MAX_MB*1024*1024){toast('ไฟล์ใหญ่เกิน 2MB','err');return;}
+  _profileChar='';try{profileCharRender();}catch(e){}
   const reader = new FileReader();
   reader.onload = ev => {
     const prev = document.getElementById('profile-avatar-preview');
@@ -5462,6 +5472,7 @@ function showUpgradeModal(reason) {
 function showUpgradeInfo() { showUpgradeModal(); }
 
 function renderPlanBanner() {
+  try{teacherProfileCardRender();}catch(e){}
   // ===== Topbar badge =====
   const topbarBadge = document.getElementById('topbar-plan-badge');
   if(topbarBadge) {
@@ -5488,6 +5499,7 @@ function renderPlanBanner() {
     const expStr = exp ? new Date(exp).toLocaleDateString('th-TH', {day:'numeric',month:'short',year:'2-digit'}) : 'ไม่มีกำหนด';
     const daysLeft = exp ? Math.ceil((new Date(exp) - new Date()) / 86400000) : null;
     const urgentStyle = daysLeft !== null && daysLeft <= 7 ? 'border-color:#FCD34D;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);' : 'border-color:#C4B5FD;background:linear-gradient(135deg,#FAF5FF,#EDE9FE);';
+    if(!(daysLeft !== null && daysLeft <= 7)){el.innerHTML='';return;}
     el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;${urgentStyle}border:1.5px solid;border-radius:12px;margin-bottom:10px;">
       <span style="font-size:24px;">💎</span>
       <div style="flex:1;">
@@ -10279,4 +10291,49 @@ function stuTeacherPopup(){
     +'<div style="font-size:19px;font-weight:800;color:#0F172A;line-height:1.4;word-break:break-word;">'+escapeHtml(tn)+'</div></div>';
   d.onclick=function(e){if(e.target===d||e.target.tagName==='BUTTON')d.remove();};
   document.body.appendChild(d);
+}
+
+
+/* ===== ฝั่งครู: ตัวการ์ตูน + สีพื้นหลัง + การ์ดโปรไฟล์ ===== */
+var _profileChar='';
+function teacherCharIdx(url){var m=/avatars\/s(\d\d)\.png/.exec(url||'');if(!m)return -1;var i=parseInt(m[1],10)-1;return (i>=0&&i<STU_AV_N)?i:-1;}
+function teacherApplyBg(){
+  var scr=document.getElementById('s-admin');if(!scr||!scr.classList.contains('on'))return;
+  var i=teacherCharIdx(CURRENT_TEACHER&&CURRENT_TEACHER.avatar_url);
+  var bg=i>=0?_stuMix(STU_AV_COL[i],'#FFFFFF',0.9):'';
+  document.body.style.background=bg;document.documentElement.style.background=bg;
+}
+function profileCharRender(cur){
+  var g=document.getElementById('profile-char-grid');if(!g)return;
+  if(cur===undefined)cur=(CURRENT_TEACHER&&CURRENT_TEACHER.avatar_url)||'';
+  var sel=_profileChar||cur,h='';
+  for(var i=1;i<=STU_AV_N;i++){
+    var u='avatars/s'+(i<10?'0':'')+i+'.png',on=(sel===u);
+    h+='<button type="button" onclick="profilePickChar(\''+u+'\')" style="padding:2px;border-radius:50%;cursor:pointer;background:'+_stuMix(STU_AV_COL[i-1],'#FFFFFF',0.78)+';border:3px solid '+(on?'#2563EB':'transparent')+';aspect-ratio:1;"><img src="'+u+'" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;display:block;"></button>';
+  }
+  g.innerHTML=h;
+}
+function profilePickChar(u){
+  _profileChar=u;
+  var fi=document.getElementById('profile-avatar-input');if(fi)fi.value='';
+  var prev=document.getElementById('profile-avatar-preview');
+  if(prev)prev.innerHTML='<img src="'+u+'" style="width:80px;height:80px;border-radius:50%;object-fit:contain;background:#fff;">';
+  profileCharRender(u);
+}
+function teacherProfileCardRender(){
+  var box=document.getElementById('teacher-profile-card');if(!box||!CURRENT_TEACHER)return;
+  var t=CURRENT_TEACHER,tn=t.display_name||'',url=t.avatar_url||'',ci=teacherCharIdx(url);
+  var col=ci>=0?STU_AV_COL[ci]:'#4F8EF7';
+  var pic;
+  if(url)pic='<img src="'+escapeHtml(url)+'" alt="" style="width:100%;height:100%;object-fit:'+(ci>=0?'contain':'cover')+';display:block;">';
+  else pic='<span style="font-size:36px;font-weight:800;color:#1D4ED8;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</span>';
+  var prem=false;try{prem=isPremium();}catch(e){}
+  var exp=t.plan_expires_at,expStr=exp?new Date(exp).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}):'';
+  var badge=prem?'<span style="font-size:11px;font-weight:700;background:#EDE9FE;color:#6D28D9;border:1.5px solid #C4B5FD;padding:2px 10px;border-radius:20px;">💎 Premium'+(exp?' · หมดอายุ '+expStr:'')+'</span>'
+    :'<span style="font-size:11px;font-weight:700;background:#F1F5F9;color:#475569;border:1.5px solid #CBD5E1;padding:2px 10px;border-radius:20px;">🎁 Free Plan</span>';
+  box.innerHTML='<div class="stu-card" style="display:flex;align-items:center;gap:14px;padding:14px 16px;">'
+    +'<div style="width:88px;height:88px;flex:none;border-radius:50%;overflow:hidden;background:'+(ci>=0?_stuMix(col,'#FFFFFF',0.78):'#DBEAFE')+';border:3px solid '+col+';box-sizing:border-box;display:flex;align-items:center;justify-content:center;">'+pic+'</div>'
+    +'<div style="min-width:0;flex:1;"><div style="font-size:17px;font-weight:800;color:var(--text);line-height:1.35;word-break:break-word;">'+escapeHtml(tn)+'</div>'
+    +'<div style="font-size:12px;color:var(--text2);margin:1px 0 6px;word-break:break-all;">'+escapeHtml(t.email||'')+'</div>'+badge
+    +'<div><button type="button" onclick="showProfileModal()" style="margin-top:8px;padding:5px 12px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:Sarabun,sans-serif;">✏️ แก้ไขโปรไฟล์ / เลือกตัวการ์ตูน</button></div></div></div>';
 }
