@@ -375,6 +375,9 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <input type="file" id="reg-avatar-input" accept="image/jpeg,image/png" style="display:none;" onchange="previewRegAvatar(event)">
 </div>
         <div style="font-size:11px;color:rgba(255,255,255,0.6);margin-top:3px;">ใช้ตัวอักษรภาษาอังกฤษ ตัวเลข หรือ _ เท่านั้น</div>
+        <label style="margin-top:10px;">แท็กวิชาที่สอน (ไม่บังคับ)</label>
+        <div style="font-size:11px;color:var(--text3);margin:2px 0 4px;">เลือกได้หลายอัน ช่วยให้นักเรียนหาชื่อครูง่ายขึ้น</div>
+        <div id="reg-tags" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         <label style="margin-top:10px;">อีเมล</label>
         <input type="email" id="reg-teacher-email" placeholder="your@email.com" autocomplete="email">
         <label style="margin-top:10px;">รหัสผ่าน</label>
@@ -392,7 +395,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         </div>
         <button class="login-btn btn-admin" style="margin-top:10px;" onclick="registerTeacher()">📝 ส่งคำขอสมัคร</button>
         <div style="text-align:center;margin-top:10px;">
-          <button onclick="showRegForm(false)" style="background:none;border:none;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;text-decoration:underline;">
+          <button onclick="showRegForm(false)" style="background:none;border:none;color:#000;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;text-decoration:underline;">
             ← กลับไปเข้าสู่ระบบ
           </button>
         </div>

@@ -1178,7 +1178,8 @@ async function registerTeacher(){
     const {error:upsertErr}=await SB.from('teachers').upsert({
       id:uid, email, username, first_name:firstName, last_name:lastName,
       display_name:displayName, status:'approved', plan:'free',
-      plan_expires_at:null, expires_at:null, slip_url:null, slip_uploaded_at:null
+      plan_expires_at:null, expires_at:null, slip_url:null, slip_uploaded_at:null,
+      subject_tags:_profileTagsGet('reg-tags')
     },{onConflict:'id'});
     if(upsertErr) throw upsertErr;
 
@@ -1378,7 +1379,7 @@ async function doChangePassword(){
 }
 
 function showRegForm(show){
-  if(show) loadPricingToRegister();
+  if(show){loadPricingToRegister();_profileTagsRender([],'reg-tags');}
   document.getElementById('teacher-login-form').style.display=show?'none':'block';
   document.getElementById('teacher-reg-form').style.display=show?'block':'none';
   document.getElementById('teacher-forgot-form').style.display='none';
@@ -1934,8 +1935,8 @@ function renderStuTagChips(){
     box.appendChild(b);
   });
 }
-function _profileTagsRender(sel){
-  var box=document.getElementById('profile-tags');if(!box)return;
+function _profileTagsRender(sel,boxId){
+  var box=document.getElementById(boxId||'profile-tags');if(!box)return;
   box.innerHTML='';
   TEACHER_TAGS.forEach(function(g){
     var b=document.createElement('button');b.type='button';b.textContent=g;var on=sel.indexOf(g)>=0;b.style.cssText=_tagChipCss(on);b.dataset.on=on?'1':'';
@@ -1943,7 +1944,7 @@ function _profileTagsRender(sel){
     box.appendChild(b);
   });
 }
-function _profileTagsGet(){return [].slice.call(document.querySelectorAll('#profile-tags button')).filter(function(b){return b.dataset.on==='1';}).map(function(b){return b.textContent;});}
+function _profileTagsGet(boxId){return [].slice.call(document.querySelectorAll('#'+(boxId||'profile-tags')+' button')).filter(function(b){return b.dataset.on==='1';}).map(function(b){return b.textContent;});}
 
 async function loadTeacherListForStudent(){
   if(!USE_SUPABASE||!SB){return;}
