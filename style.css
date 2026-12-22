@@ -736,3 +736,22 @@ input.ios-sw:checked::after{transform:translateX(20px);}
 
 .stu-grid.r2{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);margin-top:-2px;}
 #stu-teacher-slot{flex-direction:column!important;align-items:flex-end!important;justify-content:center;gap:3px!important;text-align:right;}
+
+
+/* ===== หน้าล็อกอินบนมือถือ: แท็บ นักเรียน | ครู ===== */
+.login-tabs{display:none;}
+@media(max-width:899px){
+  .login-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(255,255,255,0.22);border-radius:16px;padding:5px;margin-bottom:14px;}
+  .login-tabs button{border:none;background:transparent;color:#fff;font-size:15px;font-weight:700;padding:12px 6px;border-radius:12px;cursor:pointer;font-family:Sarabun,sans-serif;}
+  .login-tabs button.on{background:#fff;color:#1E293B;box-shadow:0 2px 8px rgba(0,0,0,0.15);}
+  .login-panels-col[data-tab="stu"]>#teacher-login-form,
+  .login-panels-col[data-tab="stu"]>#teacher-reg-form,
+  .login-panels-col[data-tab="stu"]>#teacher-forgot-form{display:none!important;}
+  .login-panels-col[data-tab="teacher"]>#stu-login-panel{display:none!important;}
+  .login-inner{padding-top:26px;}
+  .logo-block{margin-bottom:16px;}
+  .logo-ring{width:56px;height:56px;margin-bottom:8px;border-radius:16px;}
+  .logo-ring svg{width:28px;height:28px;}
+  .logo-title{font-size:21px;}
+  .logo-sub{font-size:13px;}
+}

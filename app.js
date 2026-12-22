@@ -10189,3 +10189,14 @@ function testScannerConnection(){
   document.addEventListener('keydown',onKey,true);
   var tm=setTimeout(function(){finish(false,'ลองเสียบ USB/เปิด Bluetooth ใหม่ แล้วกดทดสอบอีกครั้ง (หรือใช้กล้องมือถือสแกนแทน)');},10000);
 }
+
+
+// ===== แท็บหน้าล็อกอิน (มือถือ): นักเรียน | ครู — จำแท็บล่าสุดไว้ในเครื่อง =====
+function setLoginTab(t,noSave){
+  t=(t==='teacher')?'teacher':'stu';
+  var col=document.getElementById('login-panels-col');if(col)col.setAttribute('data-tab',t);
+  var a=document.getElementById('ltab-stu'),b=document.getElementById('ltab-teacher');
+  if(a)a.classList.toggle('on',t==='stu');if(b)b.classList.toggle('on',t==='teacher');
+  if(!noSave){try{localStorage.setItem('tg_login_tab',t);}catch(e){}}
+}
+(function(){var t='stu';try{t=localStorage.getItem('tg_login_tab')||'stu';}catch(e){}setLoginTab(t,true);})();
