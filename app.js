@@ -7217,7 +7217,7 @@ function _agExportPDF(){
      +cols.map(function(c){var m=_agMark(s.id,c.id);return '<td style="'+td+'">'+_AG_SYM[m]+'</td>';}).join('')
      +['p','l','s','k','x'].map(function(k){return '<td style="'+td+'">'+t[k]+'</td>';}).join('')+'</tr>';
   }).join('');
-  var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;width:100%;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;}</style></head><body>'
+  var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;width:100%;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;}</style></head><body>'
    +'<h3>แบบบันทึกเวลาเรียน '+escapeHtml(I.school)+' &nbsp; ภาคเรียนที่ '+I.term+' / '+I.year+'</h3>'
    +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+' &nbsp; รหัสวิชา '+escapeHtml(I.sub.code||'')+'</div>'
    +'<table><thead>'
@@ -7229,7 +7229,7 @@ function _agExportPDF(){
    +'<div style="margin-top:8mm;font-size:12pt;text-align:right;">ลงชื่อ ................................................ ครูผู้สอน &nbsp;&nbsp; ('+escapeHtml((CURRENT_TEACHER&&CURRENT_TEACHER.display_name)||'................................')+')</div>'
    +'</body></html>';
   var w=window.open('','_blank','width=1100,height=800');if(!w){toast('กรุณาอนุญาต Popup เพื่อพิมพ์','warn');return;}
-  w.document.write(html);w.document.close();w.onload=function(){setTimeout(function(){w.focus();w.print();},500);};
+  w.document.write(html);w.document.close();_winPrintWithFont(w,500);
 }
 function _agExportExcel(){
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
@@ -9187,6 +9187,22 @@ function exportAttendanceExcel() {
 // ใบเช็คชื่อรายเดือน (แบบฟอร์มเปล่าสำหรับเขียนมือ) — ตามแบบฟอร์มกระดาษของโรงเรียน
 
 // รายงานเช็คชื่อรายวัน (แบบเดิม) — เก็บไว้เผื่อใช้
+// พิมพ์หน้าต่างรายงานหลังฟอนต์ Sarabun โหลดเสร็จ (กันตกไปใช้ฟอนต์อื่น)
+const _SARABUN_LINK='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">';
+function _winPrintWithFont(win,delay){
+  var done=false;
+  function go(){if(done)return;done=true;try{win.focus();win.print();}catch(e){}}
+  function start(){
+    try{
+      var f=win.document.fonts;
+      if(f&&f.load){Promise.all([f.load('400 12pt Sarabun'),f.load('700 12pt Sarabun')]).then(function(){setTimeout(go,delay||300);},function(){setTimeout(go,delay||300);});}
+      else setTimeout(go,1200);
+    }catch(e){setTimeout(go,1200);}
+    setTimeout(go,5000);
+  }
+  if(win.document.readyState==='complete')start();else win.addEventListener('load',start);
+}
+
 function exportAttendancePDF() {
   if(!checkFeatureGate('export_pdf','Export PDF')) return;
   if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
@@ -9198,7 +9214,7 @@ function exportAttendancePDF() {
 
   const html = `<!DOCTYPE html><html><head>
     <meta charset="UTF-8">
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    ${_SARABUN_LINK}
     <title>เช็คชื่อ ${room} ${dateDisplay}</title>
     <style>
       *{font-family:Sarabun,sans-serif;box-sizing:border-box;margin:0;padding:0;}
@@ -9237,7 +9253,7 @@ function exportAttendancePDF() {
   if(!win) { toast('กรุณาอนุญาต Popup เพื่อ Export PDF','warn'); return; }
   win.document.write(html);
   win.document.close();
-  win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
+  _winPrintWithFont(win);
   toast('✅ Export PDF เช็คชื่อสำเร็จ');
 }
 
@@ -9620,6 +9636,7 @@ async function exportAttendanceStatsPDF() {
   }).join('');
   const wide = dates.length > 24;
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+    ${_SARABUN_LINK}
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
     <title>สถิติสะสม ${room}</title>
     <style>
@@ -9652,13 +9669,13 @@ async function exportAttendanceStatsPDF() {
       <tr>${dayHead}</tr>
     </thead><tbody>${body}</tbody></table>
     <div class="legend">ม=มา ส=สาย ป=ลาป่วย ก=ลากิจ ข=ขาด · <sup>2</sup>=คาบคู่ (นับ ×2 ในผลรวม) · พิมพ์ ${new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'})}</div>
-    <script>window.onload=()=>setTimeout(()=>{window.print();},800);</script>
   </body></html>`;
 
   const win = window.open('','_blank');
   if(!win) { toast('กรุณาอนุญาต Popup','warn'); return; }
   win.document.write(html);
   win.document.close();
+  _winPrintWithFont(win);
   toast('✅ เปิดหน้า Export PDF สถิติสะสม');
 }
 
