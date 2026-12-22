@@ -7072,6 +7072,7 @@ function _agRender(){
    +(list.length?'<select onchange="_agChangeSubject(this.value)" style="'+sel+'max-width:230px;">'+list.map(function(x){return '<option value="'+x.id+'"'+(x.id===_ag.sid?' selected':'')+'>'+escapeHtml(x.name)+(x.code?' ('+escapeHtml(x.code)+')':'')+'</option>';}).join('')+'</select>':'')
    +'<button onclick="_agOpenSubjectModal()" style="'+btn+'">＋ วิชา</button>'
    +(_ag.sid?'<button onclick="_agOpenColModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;">＋ เพิ่มชั่วโมงเรียน</button>':'')
+   +(_ag.sid?'<button onclick="_agOpenBulkModal()" style="'+btn+'">＋ หลายวัน</button>':'')
    +'<span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:'+(term===1?'#FEF3C7;color:#B45309':'#F5F3FF;color:#6D28D9')+';">ภาคเรียนที่ '+term+'</span>'
    +'<span id="ag-status" style="font-size:12px;font-weight:700;color:#94A3B8;"></span>'
    +'<span style="flex:1;"></span>'
@@ -7175,6 +7176,51 @@ function _agOpenColModal(cid){
    +'<div style="display:flex;gap:8px;margin-bottom:8px;"><button onclick="_agSaveCol(\''+(c?c.id:'')+'\')" style="'+_agBtn+'background:#2563EB;color:#fff;">'+(c?'บันทึก':'เพิ่ม')+'</button></div>'
    +(c?'<div style="display:flex;gap:8px;"><button onclick="_agClearCol(\''+c.id+'\')" style="'+_agBtn+'background:#ECFDF5;color:#15803D;">ล้างเป็นมาทุกคน</button><button onclick="_agDeleteCol(\''+c.id+'\')" style="'+_agBtn+'background:#FEE2E2;color:#B91C1C;">ลบคอลัมน์</button></div>':'')
    +'<button onclick="_agCloseModal()" style="'+_agBtn+'background:#F1F5F9;width:100%;margin-top:8px;">ปิด</button>');
+}
+function _agBulkDates(){
+  var f=document.getElementById('ag-bf').value,t=document.getElementById('ag-bt').value;
+  var wds=[].slice.call(document.querySelectorAll('.ag-bwd.on')).map(function(b){return parseInt(b.dataset.wd);});
+  var out=[];
+  if(!f||!t||f>t||!wds.length)return out;
+  var d=_agDateObj(f),end=_agDateObj(t),n=0;
+  while(d<=end&&n<400){
+    if(wds.indexOf(d.getDay())>=0)out.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));
+    d.setDate(d.getDate()+1);n++;
+  }
+  return out;
+}
+function _agBulkUpdate(){
+  var all=_agBulkDates(),have={};
+  _ag.data.cols.forEach(function(c){have[c.date]=1;});
+  var add=all.filter(function(x){return !have[x];}),skip=all.length-add.length;
+  var el=document.getElementById('ag-bsum'),bt=document.getElementById('ag-bgo');
+  if(el)el.innerHTML=all.length||add.length?('จะเพิ่ม <b>'+add.length+' คอลัมน์</b>'+(skip?'<br><span style="color:#64748B;">ข้าม '+skip+' วันที่มีอยู่แล้ว</span>':'')):'<span style="color:#64748B;">เลือกช่วงวันที่และวันที่สอน</span>';
+  if(bt){bt.textContent=add.length?('เพิ่ม '+add.length+' คอลัมน์'):'เพิ่ม';bt.style.opacity=add.length?'1':'.5';}
+}
+function _agBulkToggle(b){b.classList.toggle('on');var on=b.classList.contains('on');b.style.background=on?'#DBEAFE':'#fff';b.style.color=on?'#1D4ED8':'#334155';b.style.borderColor=on?'#93C5FD':'#CBD5E1';_agBulkUpdate();}
+function _agOpenBulkModal(){
+  var today=_agToday();
+  var days=[['จ',1],['อ',2],['พ',3],['พฤ',4],['ศ',5]];
+  _agModal('<div style="font-size:16px;font-weight:800;margin-bottom:8px;">＋ เพิ่มหลายวันพร้อมกัน</div>'
+   +'<div style="display:flex;gap:8px;"><div style="flex:1;"><label style="font-size:13px;font-weight:700;">ตั้งแต่วันที่</label><input type="date" id="ag-bf" value="'+today+'" onchange="_agBulkUpdate()" style="'+_agIn+'"></div>'
+   +'<div style="flex:1;"><label style="font-size:13px;font-weight:700;">ถึงวันที่</label><input type="date" id="ag-bt" onchange="_agBulkUpdate()" style="'+_agIn+'"></div></div>'
+   +'<label style="font-size:13px;font-weight:700;">วันที่สอน</label>'
+   +'<div style="display:flex;gap:6px;margin:4px 0 10px;">'+days.map(function(d){return '<button type="button" class="ag-bwd" data-wd="'+d[1]+'" onclick="_agBulkToggle(this)" style="flex:1;height:40px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;color:#334155;">'+d[0]+'</button>';}).join('')+'</div>'
+   +'<label style="font-size:13px;font-weight:700;">จำนวนชั่วโมงต่อวัน</label><select id="ag-bn" style="'+_agIn+'"><option value="1">1 ชั่วโมง (คาบเดี่ยว)</option><option value="2">2 ชั่วโมง (คาบคู่ = 1 ช่อง)</option><option value="3">3 ชั่วโมง (= 1 ช่อง)</option></select>'
+   +'<div id="ag-bsum" style="background:#F1F5F9;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;"></div>'
+   +'<div style="display:flex;gap:8px;"><button id="ag-bgo" onclick="_agBulkSave()" style="'+_agBtn+'background:#2563EB;color:#fff;">เพิ่ม</button><button onclick="_agCloseModal()" style="'+_agBtn+'background:#F1F5F9;flex:0 0 90px;">ปิด</button></div>');
+  _agBulkUpdate();
+}
+function _agBulkSave(){
+  var all=_agBulkDates(),d=_ag.data,have={};
+  d.cols.forEach(function(c){have[c.date]=1;});
+  var add=all.filter(function(x){return !have[x];});
+  if(!add.length){toast('ไม่มีวันที่ให้เพิ่ม ตรวจช่วงวันที่และวันที่สอน','warn');return;}
+  if(add.length>150&&!confirm('จะเพิ่ม '+add.length+' คอลัมน์ ยืนยัน?'))return;
+  var n=parseInt(document.getElementById('ag-bn').value)||1;
+  add.forEach(function(date){var nc={id:'c'+(d.nextId++),date:date};if(n>1)nc.n=n;d.cols.push(nc);});
+  _agSortCols();_agCloseModal();_agRender();_agScheduleSave();
+  toast('เพิ่มแล้ว '+add.length+' คอลัมน์','ok');
 }
 function _agSaveCol(cid){
   var date=document.getElementById('ag-cd').value;if(!date){toast('กรุณาเลือกวันที่','warn');return;}
