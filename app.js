@@ -2121,14 +2121,15 @@ function stuAvatarHtml(sid,size,ring,badge){
     +(badge?'<div style="position:absolute;top:-6px;right:-6px;font-size:'+Math.round(size*0.34)+'px;">'+badge+'</div>':'')
     +'<button type="button" onclick="stuAvatarReroll()" title="สุ่มตัวละครใหม่" style="position:absolute;right:-6px;bottom:-4px;width:'+Math.round(size*0.42)+'px;height:'+Math.round(size*0.42)+'px;border-radius:50%;border:2px solid #fff;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:'+Math.round(size*0.26)+'px;line-height:1;padding:0;cursor:pointer;">🎲</button></div>';
 }
-function stuHeroTopHtml(sid,ring,badge){
+function stuHeroSize(){return (window.innerWidth||400)>=700?104:58;}
+function stuTeacherHtml(size){
   var t=_currentStuTeacher,tn=t&&t.display_name?t.display_name:'',ta=t&&t.avatar_url?t.avatar_url:'';
-  var tp=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);flex:none;">'
-    :'<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.9);color:#4F46E5;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;border:2px solid #fff;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
-  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1;margin-bottom:6px;text-align:left;">'
-    +stuAvatarHtml(sid,56,ring,badge)
-    +(tn?'<div style="display:flex;align-items:center;gap:8px;min-width:0;"><div style="min-width:0;text-align:right;"><div style="font-size:10px;color:rgba(255,255,255,.75);">ครูผู้สอน</div><div style="font-size:13px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px;">'+escapeHtml(tn)+'</div></div>'+tp+'</div>':'')
-    +'</div>';
+  if(!tn)return '<div style="width:'+size+'px;flex:none;"></div>';
+  var tp=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);display:block;box-sizing:border-box;">'
+    :'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:rgba(255,255,255,.92);color:#4F46E5;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.45)+'px;border:3px solid #fff;box-sizing:border-box;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
+  return '<div style="flex:none;width:'+size+'px;display:flex;flex-direction:column;align-items:center;gap:4px;">'+tp
+    +'<div style="font-size:10px;color:rgba(255,255,255,.8);line-height:1;">ครูผู้สอน</div>'
+    +'<div style="font-size:12px;font-weight:800;color:#fff;text-align:center;line-height:1.2;width:'+(size>100?size+24:size+6)+'px;max-width:'+(size>100?size+24:size+6)+'px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">'+escapeHtml(tn)+'</div></div>';
 }
 
 function renderStudentView(s, stuDB){
@@ -2200,10 +2201,15 @@ function renderStudentView(s, stuDB){
 
   let html=`<div class="term-indicator-banner ${termClass}">${termLabel}</div>
   <div class="score-hero">
-    ${stuHeroTopHtml(s.id,(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff',(done.length&&done.length===roomHWs.length)?'🏅':'')}
+    <div style="display:flex;align-items:center;justify-content:center;gap:${stuHeroSize()>80?44:8}px;position:relative;z-index:1;">
+    ${stuAvatarHtml(s.id,stuHeroSize(),(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff',(done.length&&done.length===roomHWs.length)?'🏅':'')}
+    <div style="flex:0 1 auto;min-width:0;">
     <div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>
     <div class="score-hero-num">${totalScore}<span>/${totalMax}</span></div>
     <div class="score-hero-sub">${done.length?`ได้ ${scorePct}% จากงานที่ส่งแล้ว ${done.length} ชิ้น${pendingCount?` (รอตรวจ ${pendingCount} ชิ้น)`:''}`:'ยังไม่มีงานที่ส่ง'}</div>
+    </div>
+    ${stuTeacherHtml(Math.round(stuHeroSize()*1.3))}
+    </div>
     ${done.length&&totalMax>=100?`<div style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:10px;"><span style="font-size:13px;color:var(--text3);">เกรด</span><span style="font-size:24px;font-weight:900;padding:3px 20px;border-radius:24px;color:${gradeColor(calcGrade(scorePct))};background:${gradeBg(calcGrade(scorePct))};"> ${calcGrade(scorePct)}</span></div>`:totalMax>0&&totalMax<100?`<div style="margin-top:8px;font-size:12px;color:var(--text3);">คะแนนเต็มรวมยังไม่ถึง 100 (${totalMax}/100)</div>`:''}
   </div>
   ${totalMax?`<div class="card" style="margin-bottom:14px;">
