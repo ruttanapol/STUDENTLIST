@@ -7083,6 +7083,7 @@ function _agRender(){
    +'<button onclick="_agOpenSubjectModal()" style="'+btn+'">＋ วิชา</button>'
    +(_ag.sid?'<button onclick="_agOpenColModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;">＋ เพิ่มชั่วโมงเรียน</button>':'')
    +(_ag.sid?'<button onclick="_agOpenBulkModal()" style="'+btn+'">＋ หลายวัน</button>':'')
+   +(_ag.sid&&_ag.data&&_ag.data.cols.length?'<button onclick="_agClearAll()" style="'+btn+'color:#B91C1C;border-color:#FCA5A5;">🗑️ ลบตารางทั้งหมด</button>':'')
    +'<span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:'+(term===1?'#FEF3C7;color:#B45309':'#F5F3FF;color:#6D28D9')+';">ภาคเรียนที่ '+term+'</span>'
    +'<span id="ag-status" style="font-size:12px;font-weight:700;color:#94A3B8;"></span>'
    +'<span style="flex:1;"></span>'
@@ -7280,6 +7281,17 @@ function _agBulkSave(){
   add.forEach(function(date){var nc={id:'c'+(d.nextId++),date:date};if(n>1)nc.n=n;d.cols.push(nc);});
   _agSortCols();_agCloseModal();_agRender();_agScheduleSave();
   toast('เพิ่มแล้ว '+add.length+' คอลัมน์','ok');
+}
+function _agClearAll(){
+  var d=_ag.data;if(!d||!d.cols.length)return;
+  var hol=d.cols.filter(function(c){return c.hol;}).length,teach=d.cols.length-hol;
+  var marked=0;Object.keys(d.marks).forEach(function(sid){marked+=Object.keys(d.marks[sid]).length;});
+  var sub=_agCur(),nm=(sub&&sub.name)||'';
+  if(!confirm('ลบตารางเช็คชื่อทั้งหมดของ '+_ag.room+(nm?' · '+nm:'')+' ภาคเรียนที่ '+(DB.currentTerm||1)+'?\n\n• ชั่วโมงเรียน '+teach+' คอลัมน์'+(hol?'\n• วันหยุด '+hol+' คอลัมน์':'')+'\n• บันทึกขาด/ลา/สาย '+marked+' รายการ\n\nลบแล้วกู้คืนไม่ได้ (รายวิชายังอยู่)'))return;
+  if(!confirm('ยืนยันอีกครั้ง: ลบตารางทั้งหมดจริงหรือไม่?'))return;
+  _ag.data={cols:[],marks:{},nextId:1};
+  _agRender();_agScheduleSave();
+  toast('ลบตารางทั้งหมดแล้ว','ok');
 }
 function _agClearMarks(cid){var m=_ag.data.marks;Object.keys(m).forEach(function(sid){delete m[sid][cid];if(!Object.keys(m[sid]).length)delete m[sid];});}
 function _agMarkCount(cid){var m=_ag.data.marks;return Object.keys(m).filter(function(sid){return m[sid][cid];}).length;}
