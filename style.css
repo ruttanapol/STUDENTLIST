@@ -733,3 +733,6 @@ input.ios-sw:checked::after{transform:translateX(20px);}
 #stu-score-slot .score-hero{margin-bottom:0;width:100%;padding:12px 10px;display:flex;flex-direction:column;justify-content:center;}
 #stu-score-slot .score-hero-num{font-size:34px;}
 #stu-score-slot .score-hero-num span{font-size:16px;}
+
+.stu-grid.r2{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);margin-top:-2px;}
+#stu-teacher-slot{flex-direction:column!important;align-items:flex-end!important;justify-content:center;gap:3px!important;text-align:right;}
