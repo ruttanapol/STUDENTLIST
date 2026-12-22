@@ -1272,6 +1272,7 @@ function showProfileModal(){
     document.getElementById('profile-last-name').value=data.last_name||'';
     document.getElementById('profile-username').value=data.username||'';
     document.getElementById('profile-display-name').value=data.display_name||'';
+    _profileTagsRender(Array.isArray(data.subject_tags)?data.subject_tags:[]);
     document.getElementById('profile-email').value=data.email||'';
     // โหลดรูปโปรไฟล์
 const prev = document.getElementById('profile-avatar-preview');
@@ -1311,6 +1312,10 @@ async function saveProfile(){
       first_name:firstName, last_name:lastName, username, display_name:displayName
     }).eq('id',CURRENT_TEACHER.id);
     if(error)throw error;
+    // แท็กวิชา (แยกบันทึก: ถ้ายังไม่ได้เพิ่มคอลัมน์ในฐานข้อมูล ข้อมูลอื่นยังบันทึกได้)
+    var _tagErr='';
+    try{const {error:te}=await SB.from('teachers').update({subject_tags:_profileTagsGet()}).eq('id',CURRENT_TEACHER.id);if(te)_tagErr=te.message||'error';}catch(e2){_tagErr=e2.message||'error';}
+    if(_tagErr){errEl.textContent='บันทึกแท็กวิชาไม่สำเร็จ (ยังไม่ได้เพิ่มคอลัมน์ subject_tags ในฐานข้อมูล): '+_tagErr;}
     // อัปเดต local state
     // อัพโหลดรูปถ้ามีการเลือกใหม่
 const avatarFile = document.getElementById('profile-avatar-input').files[0];
@@ -1325,8 +1330,8 @@ if(avatarFile) {
     CURRENT_TEACHER.display_name=displayName;
     document.getElementById('teacher-topbar-name').textContent=displayName;
     document.getElementById('profile-display-name').value=displayName;
-    document.getElementById('profile-success').style.display='block';
-    setTimeout(()=>{document.getElementById('profile-success').style.display='none';},2000);
+    if(!_tagErr){document.getElementById('profile-success').style.display='block';
+    setTimeout(()=>{document.getElementById('profile-success').style.display='none';},2000);}
   }catch(e){errEl.textContent='เกิดข้อผิดพลาด: '+e.message;}
 }
 
@@ -1913,15 +1918,47 @@ function renderSATeacherData(){
 
 let _allTeachers = [];
 
+// ===== แท็กวิชาของครู (ไม่บังคับ) — ใช้กรองรายชื่อครูในหน้านักเรียน =====
+var TEACHER_TAGS=['วิทยาศาสตร์','คณิตศาสตร์','ภาษาไทย','ภาษาอังกฤษ','สังคมศึกษา','สุขศึกษา-พลศึกษา','ศิลปะ','การงานอาชีพ','คอมพิวเตอร์','ภาษาต่างประเทศ','อื่น ๆ'];
+var _stuTag='';
+function _tagChipCss(on){return 'flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;border:1.5px solid '+(on?'#2563EB':'#CBD5E1')+';background:'+(on?'#2563EB':'#fff')+';color:'+(on?'#fff':'#475569')+';';}
+function renderStuTagChips(){
+  var box=document.getElementById('stu-tag-chips');if(!box)return;
+  var used={};(_allTeachers||[]).forEach(function(t){(t.subject_tags||[]).forEach(function(g){used[g]=1;});});
+  var tags=TEACHER_TAGS.filter(function(g){return used[g];});
+  if(!tags.length){box.style.display='none';return;}
+  box.style.display='flex';box.innerHTML='';
+  [''].concat(tags).forEach(function(g){
+    var b=document.createElement('button');b.type='button';b.textContent=g||'ทั้งหมด';b.style.cssText=_tagChipCss(_stuTag===g);
+    b.onclick=function(){_stuTag=g;renderStuTagChips();var q=document.getElementById('stu-teacher-search');filterTeacherList(q?q.value:'');};
+    box.appendChild(b);
+  });
+}
+function _profileTagsRender(sel){
+  var box=document.getElementById('profile-tags');if(!box)return;
+  box.innerHTML='';
+  TEACHER_TAGS.forEach(function(g){
+    var b=document.createElement('button');b.type='button';b.textContent=g;var on=sel.indexOf(g)>=0;b.style.cssText=_tagChipCss(on);b.dataset.on=on?'1':'';
+    b.onclick=function(){var o=this.dataset.on==='1';this.dataset.on=o?'':'1';this.style.cssText=_tagChipCss(!o);};
+    box.appendChild(b);
+  });
+}
+function _profileTagsGet(){return [].slice.call(document.querySelectorAll('#profile-tags button')).filter(function(b){return b.dataset.on==='1';}).map(function(b){return b.textContent;});}
+
 async function loadTeacherListForStudent(){
   if(!USE_SUPABASE||!SB){return;}
   try{
-    const {data,error}=await SB.from('teachers').select('id,display_name,username,first_name,last_name,avatar_url').eq('status','approved').order('display_name');
+    let {data,error}=await SB.from('teachers').select('id,display_name,username,first_name,last_name,avatar_url,subject_tags').eq('status','approved').order('display_name');
+    if(error){ // ยังไม่ได้เพิ่มคอลัมน์ subject_tags → โหลดแบบเดิม
+      const r2=await SB.from('teachers').select('id,display_name,username,first_name,last_name,avatar_url').eq('status','approved').order('display_name');
+      data=r2.data;error=r2.error;
+    }
     if(error||!data||!data.length){
       document.getElementById('stu-teacher-search').placeholder='— ยังไม่มีครูในระบบ —';
       return;
     }
     _allTeachers = data;
+    renderStuTagChips();
     renderTeacherDropdown(data);
   }catch(e){
     document.getElementById('stu-teacher-search').placeholder='— โหลดไม่สำเร็จ —';
@@ -1949,7 +1986,7 @@ if(t.avatar_url) {
   avatarEl.textContent = (t.display_name||'?').substring(0,2);
 }
 const nameEl = document.createElement('div');
-nameEl.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--text);">${t.display_name}</div>${t.username?`<div style="font-size:12px;color:var(--text3);">@${t.username}</div>`:''}`;
+nameEl.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--text);">${t.display_name}</div>${t.username?`<div style="font-size:12px;color:var(--text3);">@${t.username}</div>`:''}${(t.subject_tags&&t.subject_tags.length)?`<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;">${t.subject_tags.map(g=>`<span style="font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;">${g}</span>`).join('')}</div>`:''}`;
 div.appendChild(avatarEl);
 div.appendChild(nameEl);
     div.addEventListener('mouseover', function(){ this.style.background='var(--bg)'; });
@@ -1964,8 +2001,9 @@ div.appendChild(nameEl);
 function filterTeacherList(q){
   const dd = document.getElementById('teacher-dropdown');
   dd.style.display = 'block';
-  if(!q.trim()){renderTeacherDropdown(_allTeachers);return;}
-  const filtered = _allTeachers.filter(t=>
+  const base=_stuTag?_allTeachers.filter(t=>(t.subject_tags||[]).indexOf(_stuTag)>=0):_allTeachers;
+  if(!q.trim()){renderTeacherDropdown(base);return;}
+  const filtered = base.filter(t=>
     t.display_name.toLowerCase().includes(q.toLowerCase()) ||
     (t.username||'').toLowerCase().includes(q.toLowerCase())
   );

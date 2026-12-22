@@ -442,6 +442,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
           </div>
         </div>
         <label for="stu-teacher-search">ค้นหาครูผู้สอน</label>
+        <div id="stu-tag-chips" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;white-space:nowrap;-webkit-overflow-scrolling:touch;"></div>
         <div style="position:relative;">
         <input type="text" id="stu-teacher-search" placeholder="พิมพ์ชื่อครู..." autocomplete="off"
           oninput="filterTeacherList(this.value)"
@@ -1988,6 +1989,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     <label class="lbl" style="margin-top:10px;">ชื่อที่แสดง (อัปเดตอัตโนมัติ)</label>
     <input type="text" id="profile-display-name" placeholder="ครูสมชาย ใจดี" readonly
       style="background:var(--bg);color:var(--text2);">
+    <label class="lbl" style="margin-top:10px;">แท็กวิชาที่สอน (ไม่บังคับ) <span style="font-weight:400;color:var(--text3);">เลือกได้หลายอัน ช่วยให้นักเรียนหาชื่อครูง่ายขึ้น</span></label>
+    <div id="profile-tags" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
     <label class="lbl" style="margin-top:10px;">อีเมล (เปลี่ยนไม่ได้)</label>
     <input type="text" id="profile-email" disabled style="background:var(--bg);color:var(--text3);">
     <div class="err-msg" id="profile-err"></div>
