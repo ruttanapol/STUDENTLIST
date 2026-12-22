@@ -2572,7 +2572,7 @@ function showAP(id,btn){
   // sync sidebar nav items
   ['scan','dash','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
-    if(sn) sn.classList.toggle('on', p===id);
+    if(sn) sn.classList.toggle('on', p===id||(p==='dash'&&id==='scan'));
   });
   // ซ่อนทุก page
   document.querySelectorAll('#s-admin .page').forEach(p=>{
@@ -2583,7 +2583,8 @@ function showAP(id,btn){
   // แสดง page ที่เลือก — ใช้ทั้ง class + inline style เผื่อ CSS override
   const targetPage = document.getElementById('ap-'+id);
   if(targetPage){ targetPage.classList.add('on'); targetPage.style.display='block'; }
-  btn.classList.add('on');
+  var _bn=document.getElementById('bnav-dash');
+  if(id==='scan'){if(_bn)_bn.classList.add('on');}else if(btn){btn.classList.add('on');}
   if(id==='dash') renderDashboard();
   if(id==='manage') renderManage();
   if(id==='attend'){ openAttGrid(); }

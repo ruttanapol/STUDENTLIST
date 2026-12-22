@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.25';
+var APP_VER='8.26';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.25">
+<link rel="stylesheet" href="style.css?v=8.26">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -821,15 +821,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       </div>
     </div>
     <div class="sidebar-section">เมนู</div>
-    <div class="sidebar-nav-item on" onclick="showAP('scan',this)" id="snav-scan">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-        <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="3" height="3"/>
-        <path d="M17 14h4v4h-3v3h-4v-3"/>
-      </svg>
-      สแกนบาร์โค้ด
-    </div>
-    <div class="sidebar-nav-item" onclick="showAP('dash',this)" id="snav-dash">
+    <div class="sidebar-nav-item on" onclick="showAP('dash',this)" id="snav-dash">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/>
         <rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>
@@ -891,7 +883,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     </div>
   </div>
   <div id="s-admin-main">
-  <div id="ap-scan" class="page on">
+  <div id="ap-scan" class="page">
+    <div id="scan-back-bar" style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1.5px solid var(--border);">
+      <button type="button" onclick="showAP('dash',document.getElementById('snav-dash'))" style="padding:6px 14px;font-size:13px;font-weight:700;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:Sarabun,sans-serif;">← กลับ</button>
+      <div style="font-size:15px;font-weight:800;color:var(--text);">ตรวจงานแบบใช้บาร์โค้ด</div>
+    </div>
     <!-- Scanner Connection Status Bar -->
     <div id="scanner-status-bar" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#F8FAFC;border-bottom:1.5px solid var(--border);gap:10px;">
       <div style="display:flex;align-items:center;gap:8px;">
@@ -1028,7 +1024,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     </div>
   </div>
 
-  <div id="ap-dash" class="page">
+  <div id="ap-dash" class="page on">
     <div id="dash-top">
     <div id="teacher-profile-card"></div>
     <div id="plan-banner"></div>
@@ -1036,7 +1032,12 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     <div class="stats2" id="stats-grid"></div>
     </div>
     <div id="dash-actions" style="display:flex;flex-direction:column;gap:10px;margin-bottom:10px;">
-    <div style="display:flex;gap:10px;">
+      <button onclick="showAP('scan',document.getElementById('snav-dash'))" id="scan-dash-btn"
+        style="width:100%;padding:16px;font-size:16px;font-weight:800;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#14B8A6,#0D9488);color:#fff;box-shadow:0 4px 16px rgba(20,184,166,0.3);display:flex;align-items:center;justify-content:center;gap:8px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="3" height="3"/><path d="M17 14h4v4h-3v3h-4v-3"/></svg>
+        ตรวจงานแบบใช้บาร์โค้ด
+      </button>
+    <div id="dash-export-row" style="display:flex;gap:10px;">
       <button class="export-btn export-btn-pdf" onclick="openExportModal('pdf')" style="flex:1;justify-content:center;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
         Export PDF
@@ -1744,16 +1745,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 </div><!-- end s-admin-body -->
 
   <div class="bnav">
-    <button class="bnav-btn on" onclick="showAP('scan',this)">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-        <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="3" height="3"/>
-        <path d="M17 14h4v4h-3v3h-4v-3"/>
-      </svg>
-      <div class="bnav-label">สแกน</div>
-      <div class="bnav-dot"></div>
-    </button>
-    <button class="bnav-btn" onclick="showAP('dash',this)">
+    <button class="bnav-btn on" id="bnav-dash" onclick="showAP('dash',this)">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/>
         <rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>
@@ -2456,7 +2448,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.25"></script>
+<script src="app.js?v=8.26"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
