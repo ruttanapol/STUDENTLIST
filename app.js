@@ -2013,7 +2013,8 @@ function filterTeacherList(q){
 
 var STU_SELECTED_TEACHER=null;
 function selectTeacher(id, name, username){
-  STU_SELECTED_TEACHER = {id, display_name:name, username};
+  var _tt=(typeof _allTeachers!=='undefined'&&_allTeachers.find)?_allTeachers.find(function(x){return x.id===id;}):null;
+  STU_SELECTED_TEACHER = {id, display_name:name, username, avatar_url:(_tt&&_tt.avatar_url)||''};
   document.getElementById('stu-teacher-search').value = name;
   document.getElementById('stu-teacher-select').value = id;
   document.getElementById('teacher-dropdown').style.display = 'none';
@@ -2100,6 +2101,36 @@ function calcGradeConversion(){
   result.innerHTML=`ถ้าคะแนนเต็มรวมคือ <b>${target}</b> คุณจะได้ <b style="color:var(--purple);font-size:16px;">${rounded}</b> คะแนน (จาก ${target})`;
 }
 
+// ===== ตัวละครประจำตัวนักเรียน (สุ่มคงที่จากรหัส + สุ่มใหม่ได้ เก็บในเครื่อง) =====
+var STU_AVATARS=['🐱','🐶','🦊','🐼','🐨','🦁','🐯','🐸','🐵','🐰','🐻','🐧','🦄','🐙','🦉','🐢','🐳','🦋','🐝','🐞','🤖','👽','🦖','🐲'];
+var STU_AV_BG=[['#FDE68A','#F59E0B'],['#BFDBFE','#3B82F6'],['#FBCFE8','#EC4899'],['#BBF7D0','#22C55E'],['#DDD6FE','#8B5CF6'],['#FECACA','#EF4444'],['#A5F3FC','#06B6D4'],['#FED7AA','#F97316']];
+function _stuHash(str){var h=2166136261;str=String(str);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function _stuAvKey(sid){return 'tg_avatar_'+(_currentStuTeacher?_currentStuTeacher.id:'')+'_'+sid;}
+function stuAvatarSeed(sid){var v=null;try{v=localStorage.getItem(_stuAvKey(sid));}catch(e){}return v!==null&&v!==''&&!isNaN(parseInt(v))?parseInt(v):_stuHash(sid);}
+function stuAvatarReroll(){
+  var sid=_currentStuId;if(!sid)return;
+  var cur=stuAvatarSeed(sid),n;
+  do{n=Math.floor(Math.random()*1000000);}while(STU_AVATARS[(_stuHash('a'+n))%STU_AVATARS.length]===STU_AVATARS[(_stuHash('a'+cur))%STU_AVATARS.length]);
+  try{localStorage.setItem(_stuAvKey(sid),String(n));}catch(e){}
+  if(_currentStuDB)renderStudentView(_currentStuDB.student,_currentStuDB);
+}
+function stuAvatarHtml(sid,size,ring,badge){
+  var seed=stuAvatarSeed(sid),em=STU_AVATARS[_stuHash('a'+seed)%STU_AVATARS.length],bg=STU_AV_BG[_stuHash('b'+seed)%STU_AV_BG.length];
+  return '<div style="position:relative;width:'+size+'px;height:'+size+'px;flex:none;">'
+    +'<div style="width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,'+bg[0]+','+bg[1]+');border:3px solid '+(ring||'#fff')+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;">'+em+'</div>'
+    +(badge?'<div style="position:absolute;top:-6px;right:-6px;font-size:'+Math.round(size*0.34)+'px;">'+badge+'</div>':'')
+    +'<button type="button" onclick="stuAvatarReroll()" title="สุ่มตัวละครใหม่" style="position:absolute;right:-6px;bottom:-4px;width:'+Math.round(size*0.42)+'px;height:'+Math.round(size*0.42)+'px;border-radius:50%;border:2px solid #fff;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:'+Math.round(size*0.26)+'px;line-height:1;padding:0;cursor:pointer;">🎲</button></div>';
+}
+function stuHeroTopHtml(sid,ring,badge){
+  var t=_currentStuTeacher,tn=t&&t.display_name?t.display_name:'',ta=t&&t.avatar_url?t.avatar_url:'';
+  var tp=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);flex:none;">'
+    :'<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.9);color:#4F46E5;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;border:2px solid #fff;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
+  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1;margin-bottom:6px;text-align:left;">'
+    +stuAvatarHtml(sid,56,ring,badge)
+    +(tn?'<div style="display:flex;align-items:center;gap:8px;min-width:0;"><div style="min-width:0;text-align:right;"><div style="font-size:10px;color:rgba(255,255,255,.75);">ครูผู้สอน</div><div style="font-size:13px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px;">'+escapeHtml(tn)+'</div></div>'+tp+'</div>':'')
+    +'</div>';
+}
+
 function renderStudentView(s, stuDB){
   const db=stuDB||{student:s,homeworks:DB.homeworks,submissions:DB.submissions};
   // render term tab bar + indicator สำหรับนักเรียน
@@ -2169,6 +2200,7 @@ function renderStudentView(s, stuDB){
 
   let html=`<div class="term-indicator-banner ${termClass}">${termLabel}</div>
   <div class="score-hero">
+    ${stuHeroTopHtml(s.id,(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff',(done.length&&done.length===roomHWs.length)?'🏅':'')}
     <div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>
     <div class="score-hero-num">${totalScore}<span>/${totalMax}</span></div>
     <div class="score-hero-sub">${done.length?`ได้ ${scorePct}% จากงานที่ส่งแล้ว ${done.length} ชิ้น${pendingCount?` (รอตรวจ ${pendingCount} ชิ้น)`:''}`:'ยังไม่มีงานที่ส่ง'}</div>
