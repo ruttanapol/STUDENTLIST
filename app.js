@@ -8431,15 +8431,23 @@ function _renderSGSConfig(){
     +'</div>';
 
   // sections
-  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">';
+  html+='<div class="sgscfg-grid" style="display:grid;gap:10px;margin-bottom:14px;">';
   _sgsCfg.sections.forEach(function(sec){
     var selMax=sec.hws.reduce(function(s,n){var h=hws.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
     var secOk=sec.hws.length>0&&selMax===sec.max;
     var valColor=sec.hws.length===0?'#94A3B8':secOk?'#16A34A':selMax>sec.max?'#DC2626':'#F59E0B';
     var valMsg=sec.hws.length===0?'ยังไม่ได้เลือก':secOk?'✅ ครบ':selMax>sec.max?'❌ เกิน '+selMax+'/'+sec.max:'⚠️ ขาด '+selMax+'/'+sec.max;
     var hwOpts=hws.map(function(h){
-      return '<option value="'+h.num+'"'+(sec.hws.indexOf(h.num)>=0?' selected':'')+'>งาน '+h.num+' (เต็ม '+(h.maxScore||100)+') - '+h.title.substring(0,15)+'</option>';
-    }).join('');
+      var on=sec.hws.indexOf(h.num)>=0;
+      var other=null;
+      if(!on)_sgsCfg.sections.forEach(function(o){if(o.id!==sec.id&&o.hws.indexOf(h.num)>=0)other=o;});
+      return '<div class="sgscfg-row" role="checkbox" aria-checked="'+on+'" tabindex="0" onclick="_sgsToggleHw(\''+sec.id+'\','+h.num+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_sgsToggleHw(\''+sec.id+'\','+h.num+');}" '
+        +'style="display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;margin-bottom:6px;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;border:1.5px solid '+(on?'#86EFAC':'#E2E8F0')+';background:'+(on?'#F0FDF4':other?'#F8FAFC':'#fff')+';">'
+        +'<span style="flex:none;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;border:2px solid '+(on?'#16A34A':'#CBD5E1')+';background:'+(on?'#16A34A':'#fff')+';">'+(on?'✓':'')+'</span>'
+        +'<span style="flex:1;min-width:0;font-size:14px;color:'+(other?'#64748B':'#0F172A')+';word-break:break-word;">งาน '+h.num+' · '+escapeHtml(h.title||'')+'</span>'
+        +(other?'<span style="flex:none;font-size:11px;background:#E2E8F0;color:#475569;border-radius:6px;padding:2px 8px;">อยู่ใน'+escapeHtml(other.name)+'</span>':'<span style="flex:none;font-size:12px;color:#64748B;">เต็ม '+(h.maxScore||100)+'</span>')
+        +'</div>';
+    }).join('')||'<div style="font-size:12px;color:#94A3B8;padding:8px 0;">ห้องนี้ยังไม่มีงาน</div>';
     html+='<div style="background:#fff;border-radius:12px;padding:12px;border:1.5px solid '+(secOk?'#86EFAC':'#E2E8F0')+';box-shadow:0 1px 4px rgba(0,0,0,.04);">'
       +'<div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">'+sec.name+'</div>'
       +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
@@ -8448,8 +8456,8 @@ function _renderSGSConfig(){
       +'style="width:58px;padding:5px;border:1.5px solid #BFDBFE;border-radius:8px;font-size:14px;font-weight:700;text-align:center;font-family:Sarabun,sans-serif;">'
       +'<span style="font-size:11px;font-weight:700;color:'+valColor+';">'+valMsg+'</span>'
       +'</div>'
-      +'<div style="font-size:11px;color:#64748B;margin-bottom:4px;">เลือกงาน (Ctrl/Cmd ค้าง):</div>'
-      +'<select multiple class="sgscfg-hw" data-sec="'+sec.id+'" style="width:100%;height:90px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:12px;font-family:Sarabun,sans-serif;padding:4px;">'+hwOpts+'</select>'
+      +'<div style="font-size:11px;color:#64748B;margin-bottom:6px;">แตะงานเพื่อเลือก / เอาออก</div>'
+      +hwOpts
       +'</div>';
   });
   html+='</div>';
@@ -8478,19 +8486,16 @@ function _renderSGSConfig(){
       if(sec){sec.max=parseInt(inp.value)||0;_renderSGSConfig();}
     };
   });
-  document.querySelectorAll('.sgscfg-hw').forEach(function(sel){
-    sel.onchange=function(){
-      var sec=_sgsCfg.sections.find(function(s){return s.id===sel.dataset.sec;});
-      if(sec){sec.hws=[].slice.call(sel.selectedOptions).map(function(o){return parseInt(o.value);});_renderSGSConfig();}
-    };
-    var sec=_sgsCfg.sections.find(function(s){return s.id===sel.dataset.sec;});
-    if(sec)[].slice.call(sel.options).forEach(function(o){o.selected=sec.hws.indexOf(parseInt(o.value))>=0;});
-    sel.addEventListener('wheel',function(e){
-      var atTop=this.scrollTop===0;
-      var atBottom=this.scrollTop+this.clientHeight>=this.scrollHeight;
-      if(!(atTop&&e.deltaY<0)&&!(atBottom&&e.deltaY>0)) e.stopPropagation();
-    },{passive:false});
-  });
+}
+
+function _sgsToggleHw(secId,num){
+  var sec=_sgsCfg.sections.find(function(x){return x.id===secId;});if(!sec)return;
+  var y=window.pageYOffset;
+  var i=sec.hws.indexOf(num);
+  if(i>=0)sec.hws.splice(i,1);
+  else{_sgsCfg.sections.forEach(function(o){var j=o.hws.indexOf(num);if(j>=0)o.hws.splice(j,1);});sec.hws.push(num);}
+  _renderSGSConfig();
+  window.scrollTo(0,y);
 }
 
 async function _sgsSaveCfg(){

@@ -797,3 +797,6 @@ img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;disp
   #dash-actions>#scan-row,#dash-actions>#dash-export-row,#dash-actions>#media-dash-btn{grid-column:1/-1;}
 }
 @media(min-width:700px){#dash-top #stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}}
+
+.sgscfg-grid{grid-template-columns:1fr}
+@media(min-width:700px){.sgscfg-grid{grid-template-columns:1fr 1fr}}
