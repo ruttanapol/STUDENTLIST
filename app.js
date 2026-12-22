@@ -390,19 +390,6 @@ function _sgsResetCfg() {
   _sgsCfg.sections.forEach(function(s){s.hws=[];s.max=s.id==='mid'||s.id==='final'?30:20;s.minScore=0;});
 }
 
-async function setTerm(t) {
-  DB.currentTerm = t;
-  _sgsCfgCache = {}; // clear SGS cache on term change
-  _sgsResetCfg();    // reset SGS form data on term change
-  try { localStorage.setItem('hw_currentTerm', t); } catch(e) {}
-  applyTermTheme(t);
-  document.querySelectorAll('.term-tab').forEach(b => {
-    b.classList.toggle('on', parseInt(b.dataset.term) === t);
-  });
-  renderDashboard();
-  renderManage();
-  populateHWDropdown();
-}
 function setStudentTerm(t) {
   DB.currentTerm = t;
   try { localStorage.setItem('hw_currentTerm', t); } catch(e) {}
@@ -857,24 +844,6 @@ async function sbDeleteSubmission(sub){
   if(!sub.noReload)renderDashboard();
 }
 
-async function sbUpdateScore(sid, hwNum, score, room, term) {
-  if(USE_SUPABASE) {
-    const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
-    const _updTerm = term || (DB.currentTerm||1);
-    let q = SB.from('submissions').update({score}).eq('student_id', sid).eq('hw_num', hwNum).eq('term',_updTerm);
-    if(room!==undefined) q = q.eq('room', room||'');
-    if(tid) q = q.eq('teacher_id', tid);
-    const {error} = await q;
-    if(error) throw error;
-    await reloadSubmissions();
-  } else {
-    const _hw=( DB.homeworks||[]).find(h=>h.num===hwNum&&(h.room||'')===(room||''));
-    const _localTerm=_hw?((_hw.term)||1):(DB.currentTerm||1);
-    const key = subKey(sid, hwNum, room, _localTerm);
-    if(DB.submissions[key]) DB.submissions[key].score = score;
-    saveDB();
-  }
-}
 
 async function sbSaveSettings(key, value) {
   if(USE_SUPABASE) {
@@ -2152,16 +2121,6 @@ function stuTeacherCardRender(){
   box.style.cursor='pointer';box.onclick=stuTeacherPopup;
   box.innerHTML=tp+'<div style="font-size:11px;color:var(--text3);">ครูผู้สอน</div><div style="font-size:12px;font-weight:800;color:var(--text);line-height:1.35;word-break:break-word;">'+escapeHtml(first)+(rest?'<br>'+escapeHtml(rest):'')+'</div>';
 }
-function stuHeroSize(){return (window.innerWidth||400)>=700?104:58;}
-function stuTeacherHtml(size){
-  var t=_currentStuTeacher,tn=t&&t.display_name?t.display_name:'',ta=t&&t.avatar_url?t.avatar_url:'';
-  if(!tn)return '<div style="width:'+size+'px;flex:none;"></div>';
-  var tp=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);display:block;box-sizing:border-box;">'
-    :'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:rgba(255,255,255,.92);color:#4F46E5;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.45)+'px;border:3px solid #fff;box-sizing:border-box;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
-  return '<div style="flex:none;width:'+size+'px;display:flex;flex-direction:column;align-items:center;gap:4px;">'+tp
-    +'<div style="font-size:10px;color:rgba(255,255,255,.8);line-height:1;">ครูผู้สอน</div>'
-    +'<div style="font-size:12px;font-weight:800;color:#fff;text-align:center;line-height:1.2;width:'+(size>100?size+24:size+6)+'px;max-width:'+(size>100?size+24:size+6)+'px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">'+escapeHtml(tn)+'</div></div>';
-}
 
 function renderStudentView(s, stuDB){
   const db=stuDB||{student:s,homeworks:DB.homeworks,submissions:DB.submissions};
@@ -3359,31 +3318,8 @@ async function confirmDeleteStudentFromList(id){
   }catch(e){actionPopupError('ลบไม่สำเร็จ: '+e.message);}
 }
 
-async function addSubject(){
-  const n=document.getElementById('n-subj').value.trim();
-  if(!n||DB.subjects.includes(n)){toast('ชื่อซ้ำหรือว่าง','warn');return;}
-  DB.subjects.push(n);
-  await sbSaveSettings('subjects',DB.subjects);
-  renderManage();toast('เพิ่มวิชา '+n);
-  document.getElementById('n-subj').value='';
-}
 
-async function delSubj(n){
-  if(!confirm('ลบวิชา "'+n+'"?')) return;
-  const backup=[...DB.subjects];
-  showActionPopup('กำลังลบวิชา',n,'delete');
-  DB.subjects=DB.subjects.filter(s=>s!==n);
-  try {
-    await sbSaveSettings('subjects',DB.subjects);
-    actionPopupDone('ลบวิชาแล้ว',n,'delete');
-    renderManage();
-  } catch(e) {
-    DB.subjects=backup; // rollback ถ้าบันทึกไม่สำเร็จ
-    actionPopupError('ลบวิชาไม่สำเร็จ: '+(e.message||e));
-  }
-}
 
-async function addHW(){const num=parseInt(document.getElementById('n-hwnum').value);const title=document.getElementById('n-hwtitle').value.trim();const subject=document.getElementById('n-hwsubj').value;const maxScore=parseInt(document.getElementById('n-hwmaxscore')?.value)||100;const room=_hwRoom;if(!num||!title){toast('กรอกให้ครบ','warn');return;}if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}if(DB.homeworks.find(h=>h.num===num&&h.room===room&&(h.term||1)===(DB.currentTerm||1))){toast('งานครั้งที่ '+num+' ของ '+room+' เทอม '+(DB.currentTerm||1)+' มีแล้ว','warn');return;}const limit=checkPlanLimit('homework');if(!limit.ok){showUpgradeModal(limit.msg);return;}try{await sbAddHomework({num,title,subject,maxScore,room,term:DB.currentTerm||1});renderManage();toast('เพิ่มงานครั้งที่ '+num+' ('+room+')');document.getElementById('n-hwnum').value='';document.getElementById('n-hwtitle').value='';}catch(e){toast('เพิ่มไม่สำเร็จ: '+e.message,'err');}}
 
 function _hwSubCount(num,room,term){var n=0;Object.keys(DB.submissions||{}).forEach(function(k){var v=DB.submissions[k];if(v&&String(v.hwNum)===String(num)&&v.room===room&&(v.term||1)===term)n++;});return n;}
 async function delHW(num,room){room=(room!==undefined)?room:_hwRoom;const h=_hwFind(x=>x.num===num&&x.room===room);var _cnt=_hwSubCount(num,room,DB.currentTerm||1);if(!confirm('ลบงานครั้งที่ '+num+' ['+room+']'+(h?' — '+h.title:'')+'?'+(_cnt?'\n\n⚠️ มีคะแนนของนักเรียน '+_cnt+' คน ที่จะหายไปพร้อมกัน (กู้คืนไม่ได้)':'')))return;showActionPopup('กำลังลบชิ้นงาน','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');try{await sbDeleteHomework(num,room,DB.currentTerm||1);actionPopupDone('ลบชิ้นงานแล้ว','ครั้งที่ '+num+(h?' · '+h.title:''),'delete');renderManage();}catch(e){actionPopupError('ลบไม่สำเร็จ: '+e.message);}}
@@ -3671,10 +3607,6 @@ function toggleExportRoom(btn,room){if(exportRoomSel.has(room)){exportRoomSel.de
 function toggleExportHW(btn,key){if(exportHWSel.has(key)){exportHWSel.delete(key);btn.classList.remove('checked');}else{exportHWSel.add(key);btn.classList.add('checked');}const items=document.querySelectorAll('#export-hw-filter [data-hw]:not([data-hw="all"])');const allBtn=document.querySelector('#export-hw-filter [data-hw="all"]');if(allBtn)allBtn.classList.toggle('checked',exportHWSel.size===items.length);updateExportScorePreview();}
 function toggleAllHW(btn){const items=[...document.querySelectorAll('#export-hw-filter [data-hw]:not([data-hw="all"])')];const allSelected=exportHWSel.size===items.length;items.forEach(b=>{const key=b.dataset.hw;if(allSelected){exportHWSel.delete(key);b.classList.remove('checked');}else{exportHWSel.add(key);b.classList.add('checked');}});btn.classList.toggle('checked',!allSelected);updateExportScorePreview();}
 function exportSelectAll(sel){document.querySelectorAll('#export-room-grid .room-cb').forEach(btn=>{const room=btn.dataset.room;if(sel){exportRoomSel.add(room);btn.classList.add('checked');btn.querySelector('span').textContent='✓';}else{exportRoomSel.delete(room);btn.classList.remove('checked');btn.querySelector('span').textContent='';}});const subjSel=document.getElementById('export-subj-filter');_renderExportHWList(subjSel?subjSel.value:'');}
-function getStudentNum(student, room) {
-  const roomStudents = DB.students.filter(s => s.room === room).sort(stuCmp);
-  return roomStudents.findIndex(s => s.id === student.id) + 1;
-}
 function buildExportData(){
   const selectedRooms=[...exportRoomSel].sort();
   const collectInp = document.getElementById('export-collect-score');
@@ -3759,31 +3691,6 @@ function switchManageTab(tab, btn){
 // ║  SECTION F: CRUD OPERATIONS (Add/Edit/Delete)       ║
 // ╚══════════════════════════════════════════════════════╝
 // ===== HW SAVE (supports edit+add) =====
-async function saveHW(){
-  const num=parseInt(document.getElementById('n-hwnum').value);
-  const title=document.getElementById('n-hwtitle').value.trim();
-  const subject=document.getElementById('n-hwsubj').value;
-  const maxScore=parseInt(document.getElementById('n-hwmaxscore').value)||100;
-  const deadlineRaw=document.getElementById('n-hwdeadline')?document.getElementById('n-hwdeadline').value:'';
-  const deadline = deadlineRaw && deadlineRaw.trim() !== '' ? deadlineRaw : null;
-  const room=_hwRoom;
-  if(!num||!title){toast('กรอกให้ครบ','warn');return;}
-  if(!room){toast('กรุณาเลือกห้องเรียนก่อน','warn');return;}
-  const isNew=!_hwFind(h=>h.num===num&&h.room===room);
-  if(isNew){
-    const limit = checkPlanLimit('homework');
-    if(!limit.ok){ showUpgradeModal(limit.msg); return; }
-  }
-  showActionPopup('กำลังบันทึกชิ้นงาน','ครั้งที่ '+num+': '+title,'add');
-  try{
-    await sbAddHomework({num,title,subject,maxScore,deadline,room});
-    renderManage();
-    actionPopupDone('บันทึกงานแล้ว ✅','ครั้งที่ '+num+': '+title,'add');
-    document.getElementById('n-hwnum').value='';
-    document.getElementById('n-hwtitle').value='';
-    if(document.getElementById('n-hwdeadline'))document.getElementById('n-hwdeadline').value='';
-  }catch(e){actionPopupError('บันทึกไม่สำเร็จ: '+e.message);}
-}
 
 function _hwFind(pred){const t=DB.currentTerm||1;return DB.homeworks.find(h=>(h.term||1)===t&&pred(h));}
 var _hwEditing=null; // {num,room} ที่กำลังแก้ไข
@@ -4104,11 +4011,6 @@ function setCodeType(type){
   document.getElementById('codetype-qr').classList.toggle('on',type==='qr');
   document.getElementById('codetype-bar').classList.toggle('on',type==='barcode');
 }
-function setModalCodeType(type){
-  _modalCodeType=type;
-  document.getElementById('modal-codetype-qr').classList.toggle('on',type==='qr');
-  document.getElementById('modal-codetype-bar').classList.toggle('on',type==='barcode');
-}
 
 function generateCodeEl(value,type,label,size){
   size=size||80;
@@ -4326,16 +4228,6 @@ function renderExpireBadge(expiresAt) {
 }
 
 // Auto-check expiry เมื่อ login
-async function checkTeacherExpiry(uid) {
-  if(!USE_SUPABASE||!SB) return true;
-  const {data} = await SB.from('teachers').select('expires_at,status').eq('id',uid).single();
-  if(!data) return false;
-  if(data.expires_at && new Date(data.expires_at) < new Date()) {
-    await SB.from('teachers').update({status:'expired'}).eq('id',uid);
-    return false;
-  }
-  return true;
-}
 
 // Countdown timer สำหรับครู (แสดงใน topbar)
 let _expiryTimer = null;
@@ -4419,19 +4311,7 @@ async function uploadAvatar(file, teacherId) {
   return data.publicUrl + '?t=' + Date.now();
 }
 
-function getAvatarUrl(url, name) {
-  if(url) return url;
-  // Fallback: แสดงตัวอักษรแรก
-  return null;
-}
 
-function avatarImgOrInitial(url, name, cls) {
-  if(url) {
-    return `<img src="${url}" class="${cls}" onerror="this.style.display='none';this.nextSibling.style.display='flex';">
-    <div style="display:none;" class="${cls}" style="background:var(--blue-light);color:var(--blue-dark);font-weight:700;align-items:center;justify-content:center;font-size:16px;">${(name||'?').substring(0,2)}</div>`;
-  }
-  return `<div class="${cls}" style="background:var(--blue-light);color:var(--blue-dark);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:16px;">${(name||'?').substring(0,2)}</div>`;
-}
 
 function previewRegAvatar(e) {
   const file = e.target.files[0];
@@ -4517,19 +4397,6 @@ function showExpiryModal(type, daysLeft, expiresAt) {
 }
 
 // ===== SLIP PAYMENT SYSTEM =====
-async function loadPaymentInfo() {
-  if(!USE_SUPABASE||!SB) return;
-  try {
-    const {data} = await SB.from('settings').select('value').eq('key','payment_info').maybeSingle();
-    if(data&&data.value) {
-      const p = data.value;
-      if(p.bank) document.getElementById('payment-bank').textContent = p.bank;
-      if(p.account) document.getElementById('payment-account').textContent = p.account;
-      if(p.name) document.getElementById('payment-name').textContent = p.name;
-      if(p.amount) document.getElementById('payment-amount').textContent = p.amount;
-    }
-  } catch(e) {}
-}
 
 function previewSlip(e) {
   const file = e.target.files[0];
@@ -4593,22 +4460,6 @@ async function uploadSlip() {
   }
 }
 
-function showSlipScreen(teacher) {
-  CURRENT_TEACHER = teacher;
-  showScreen('s-slip');
-  loadPaymentInfo();
-  // ถ้าส่งสลิปแล้ว แสดงสถานะ
-  if(teacher.status==='slip_uploaded') {
-    document.getElementById('slip-status-area').innerHTML=`
-      <div class="slip-status-banner" style="background:#FEF3C7;border:1.5px solid #FCD34D;">
-        <div style="font-size:14px;font-weight:700;color:#B45309;">⏳ รอการตรวจสอบจากแอดมิน</div>
-        <div style="font-size:12px;color:#92400E;margin-top:4px;font-weight:400;">ส่งสลิปแล้วเมื่อ: ${new Date(teacher.slip_uploaded_at).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'})}</div>
-      </div>`;
-    if(teacher.slip_url) {
-      document.getElementById('slip-preview-wrap').innerHTML=`<img src="${teacher.slip_url}" class="slip-preview-img">`;
-    }
-  }
-}
 
 // ===== ORPHAN DATA CLEANUP =====
 async function checkOrphanData() {
@@ -5010,18 +4861,6 @@ async function deleteSubjectFull(name) {
   }
 }
 
-async function updateSubjectScore(name, total, hwCount) {
-  // hwCount param kept for backward compat but ignored
-  const subj = DB.subjects.find(s => (typeof s === 'string' ? s : s.name) === name);
-  if(!subj) return;
-  if(typeof subj === 'object') {
-    subj.total = parseFloat(total) || 100;
-    subj.hwCount = parseInt(hwCount) || 10;
-  }
-  await sbSaveSettings('subjects', DB.subjects);
-  renderSubjectsFull();
-  actionPopupDone('อัพเดต ' + name + ' แล้ว ✅','','edit');
-}
 
 function renderSubjectsFull() {
   const el = document.getElementById('subj-full-list');
@@ -5439,9 +5278,6 @@ function checkPlanLimit(type, extra) {
   }
 }
 
-function showPlanLimitToast(msg) {
-  showUpgradeModal(msg);
-}
 
 function showUpgradeModal(reason) {
   const existing = document.getElementById('upgrade-modal');
@@ -5472,7 +5308,6 @@ function showUpgradeModal(reason) {
   document.body.appendChild(modal);
 }
 
-function showUpgradeInfo() { showUpgradeModal(); }
 
 function renderPlanBanner() {
   try{teacherProfileCardRender();}catch(e){}
@@ -5763,31 +5598,8 @@ async function activateFreeTeacher() {
 }
 
 
-function renderPlanRequestedBadge(plan) {
-  if(!plan) return '';
-  if(plan === 'free') {
-    return '<span style="font-size:11px;font-weight:700;background:#F1F5F9;color:#64748B;padding:3px 10px;border-radius:20px;border:1.5px solid #E2E8F0;">🎁 ขอ Free Plan</span>';
-  }
-  if(plan === 'premium') {
-    return '<span style="font-size:11px;font-weight:700;background:var(--purple-light);color:var(--purple);padding:3px 10px;border-radius:20px;border:1.5px solid #C4B5FD;">💎 ขอ Premium Plan</span>';
-  }
-  return '';
-}
 
 // เพิ่ม plan badge ใน topbar ของครู
-function renderTeacherPlanBadge() {
-  const plan = CURRENT_TEACHER?.plan || 'free';
-  const badge = plan === 'premium'
-    ? '<span style="font-size:10px;font-weight:700;background:linear-gradient(135deg,var(--purple),#7C3AED);color:#fff;padding:2px 8px;border-radius:20px;margin-left:4px;">💎 Premium</span>'
-    : '<span style="font-size:10px;font-weight:700;background:rgba(255,255,255,0.2);color:rgba(255,255,255,0.8);padding:2px 8px;border-radius:20px;margin-left:4px;">🎁 Free</span>';
-  const roleEl = document.getElementById('teacher-topbar-role');
-  if(roleEl && !roleEl.querySelector('.plan-badge')) {
-    const span = document.createElement('span');
-    span.className = 'plan-badge';
-    span.innerHTML = badge;
-    roleEl.appendChild(span);
-  }
-}
 
 function renderPlanLimitBadges() {
   // แสดง badge ขีดจำกัดใน header ของแต่ละ section
@@ -7704,94 +7516,7 @@ function _sgsOpenWithRoom(room,el,cfgLoaded){
   _sgsRenderTable();
 }
 
-function _sgsBuildSetup(){
-  var rooms=(DB&&DB.rooms)?DB.rooms:[];
-  var roomOpts=rooms.map(function(r){return '<option value="'+r+'"'+(r===_sgsRoom?' selected':'')+'>'+r+'</option>';}).join('');
-  var totalMax=_sgsCfg.sections.reduce(function(s,sec){return s+Number(sec.max);},0);
-  var totalOk=totalMax===100;
 
-  var setupHtml='<div style="background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;border:1.5px solid #E2E8F0;">'
-    +'<div style="font-size:15px;font-weight:800;color:#0F172A;margin-bottom:12px;">🎯 ตั้งค่าคะแนนเต็ม SGS</div>'
-    +'<div style="margin-bottom:10px;display:flex;align-items:center;gap:8px;">'
-    +'<label style="font-size:13px;font-weight:600;color:#475569;">ห้องเรียน:</label>'
-    +'<select id="sgs-room-sel" style="padding:7px 10px;border:1.5px solid #E2E8F0;border-radius:10px;font-size:13px;font-family:Sarabun,sans-serif;background:#F8FAFC;">'+roomOpts+'</select>'
-    +'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">';
-
-  _sgsCfg.sections.forEach(function(sec){
-    var hws=termHWs().filter(function(h){return !h.room||h.room===_sgsRoom;}).sort(function(a,b){return a.num-b.num;});
-    var hwOpts=hws.map(function(h){
-      var sel=sec.hws.indexOf(h.num)>=0;
-      return '<option value="'+h.num+'"'+(sel?' selected':'')+'>งาน '+h.num+': '+h.title.substring(0,12)+'... (เต็ม '+(h.maxScore||100)+')</option>';
-    }).join('');
-    var selHwMax=sec.hws.reduce(function(s,n){var h=hws.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
-    var secOk=selHwMax===sec.max;var secOver=selHwMax>sec.max;
-    var valColor=sec.hws.length===0?'#94A3B8':secOk?'#16A34A':secOver?'#DC2626':'#F59E0B';
-    var valMsg=sec.hws.length===0?'ยังไม่ได้เลือกงาน':secOk?'✅ ครบ '+selHwMax+'/'+sec.max:secOver?'❌ เกิน ('+selHwMax+'/'+sec.max+')':'⚠️ ยังขาด ('+selHwMax+'/'+sec.max+')';
-    setupHtml+='<div style="background:#F8FAFC;border-radius:12px;padding:12px;border:1.5px solid '+(secOk&&sec.hws.length?'#86EFAC':'#E2E8F0')+';">'
-      +'<div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px;">'+sec.name+'</div>'
-      +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
-      +'<span style="font-size:12px;color:#64748B;">เต็ม</span>'
-      +'<input type="number" class="sgs-max-inp" data-sec="'+sec.id+'" value="'+sec.max+'" min="0" max="100" style="width:60px;padding:5px 8px;border:1.5px solid #BFDBFE;border-radius:8px;font-size:14px;font-weight:700;text-align:center;font-family:Sarabun,sans-serif;">'
-      +'<span style="font-size:12px;color:#64748B;">คะแนน</span>'
-      +'<span style="font-size:11px;font-weight:700;color:'+valColor+';">'+valMsg+'</span>'
-      +'</div>'
-      +'<div style="font-size:11px;color:#64748B;margin-bottom:4px;">เลือกงาน (กด Ctrl/Cmd ค้าง):</div>'
-      +'<select multiple class="sgs-hw-sel" data-sec="'+sec.id+'" style="width:100%;height:80px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:12px;font-family:Sarabun,sans-serif;padding:4px;">'+hwOpts+'</select>'
-      +'</div>';
-  });
-
-  setupHtml+='</div>'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;">'
-    +'<div style="font-size:13px;font-weight:700;">รวมคะแนนเต็ม: <span id="sgs-total-max" style="color:'+(totalOk?'#16A34A':'#DC2626')+';">'+totalMax+'/100</span></div>'
-    +(function(){
-      var hws2=(DB&&DB.homeworks?DB.homeworks:[]).filter(function(h){return !h.room||h.room===_sgsRoom;});
-      var hwErrs=_sgsCfg.sections.filter(function(sec){
-        var sel=sec.hws.reduce(function(s,n){var h=hws2.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
-        return sel!==sec.max;
-      });
-      var allOk=totalOk&&hwErrs.length===0;
-      var errMsg=!totalOk?'⚠️ คะแนนเต็มต้องรวม = 100':hwErrs.length?'❌ '+hwErrs.map(function(s){return s.name+': เลือกงานไม่ตรง';}).join(', '):'📋 ดูตาราง SGS';
-      return '<button onclick="_sgsRenderTableWithHW()" style="padding:10px 20px;background:'+(allOk?'#2563EB':'#94A3B8')+';color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">'+errMsg+'</button>';
-    })()
-    +'</div></div>';
-
-  return setupHtml;
-}
-
-function _sgsAttachSetup(){
-  // room select
-  var rsel=document.getElementById('sgs-room-sel');
-  if(rsel)rsel.onchange=function(){_sgsRoom=this.value;openSGS();};
-
-  // max score inputs
-  document.querySelectorAll('.sgs-max-inp').forEach(function(inp){
-    inp.oninput=function(){
-      var sec=_sgsCfg.sections.find(function(s){return s.id===inp.dataset.sec;});
-      if(sec) sec.max=Number(inp.value)||0;
-      var total=_sgsCfg.sections.reduce(function(s,x){return s+x.max;},0);
-      var el=document.getElementById('sgs-total-max');
-      if(el){el.textContent=total+'/100';el.style.color=total===100?'#16A34A':'#DC2626';}
-    };
-  });
-
-  // hw multi-select
-  document.querySelectorAll('.sgs-hw-sel').forEach(function(sel){
-    sel.onchange=function(){
-      var sec=_sgsCfg.sections.find(function(s){return s.id===sel.dataset.sec;});
-      if(sec) sec.hws=[].slice.call(sel.selectedOptions).map(function(o){return Number(o.value);});
-    };
-    // restore selection
-    var sec=_sgsCfg.sections.find(function(s){return s.id===sel.dataset.sec;});
-    if(sec)[].slice.call(sel.options).forEach(function(o){o.selected=sec.hws.indexOf(Number(o.value))>=0;});
-    // ป้องกัน scroll bubble ขึ้นหน้า
-    sel.addEventListener('wheel',function(e){
-      var atTop=this.scrollTop===0;
-      var atBottom=this.scrollTop+this.clientHeight>=this.scrollHeight;
-      if(!(atTop&&e.deltaY<0)&&!(atBottom&&e.deltaY>0)) e.stopPropagation();
-    },{passive:false});
-  });
-}
 
 function _sgsCalcActual(sid){
   // คำนวณคะแนนจริงนักเรียนจาก DB
@@ -8389,18 +8114,6 @@ function _sgsPreFillFromHW(){
   });
 }
 
-function _sgsRenderTableWithHW(){
-  var totalMax=_sgsCfg.sections.reduce(function(s,sec){return s+sec.max;},0);
-  if(totalMax!==100){alert('คะแนนเต็มรวมต้องเท่ากับ 100 (ตอนนี้ '+totalMax+')');return;}
-  var errs=_sgsValidateHW();
-  if(errs.length>0){
-    alert('❌ ไม่สามารถดูตารางได้ เพราะคะแนนงานที่เลือกไม่ตรงกับที่กำหนด:\n\n'+errs.join('\n')+'\n\nกรุณาเลือกงานให้คะแนนเต็มรวมตรงกันก่อน');
-    return;
-  }
-  // Pre-fill จากชิ้นงานจริง
-  _sgsPreFillFromHW();
-  _sgsRenderTable();
-}
 
 
 /* ===== SGS Config (Save/Load per room) ===== */
@@ -8641,7 +8354,7 @@ function initMobileModals(){
   });
 }
 // ╔══════════════════════════════════════════════════════╗
-// ║  SECTION J: AI REPORT (Premium)                     ║
+// ║  SECTION J: AI (ใช้ตรวจสลิป)                         ║
 // ╚══════════════════════════════════════════════════════╝
 
 let ANTHROPIC_KEY = '';
@@ -8661,142 +8374,8 @@ async function callClaude(body) {
   return data;
 }
 
-function openAIReport() {
-  if(!checkFeatureGate('ai_report','AI สรุปรายงาน')) return;
-  if(!isPremium()) {
-    showUpgradeModal('ฟีเจอร์ AI สรุปรายงาน สำหรับ Premium เท่านั้น');
-    return;
-  }
-  const modal = document.getElementById('ai-report-modal');
-  if(!modal) return;
-  modal.style.display = 'flex';
 
-  // Populate room dropdown
-  const roomSel = document.getElementById('ai-room-sel');
-  if(roomSel) {
-    roomSel.innerHTML = '<option value="">ทุกห้อง</option>';
-    DB.rooms.forEach(r => {
-      const opt = document.createElement('option');
-      opt.value = r; opt.textContent = r;
-      roomSel.appendChild(opt);
-    });
-  }
 
-  // Populate subject dropdown
-  const subjSel = document.getElementById('ai-subj-sel');
-  if(subjSel) {
-    subjSel.innerHTML = '<option value="">ทุกวิชา</option>';
-    getSubjectNames().forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s; opt.textContent = s;
-      subjSel.appendChild(opt);
-    });
-  }
-
-  // Reset content
-  const content = document.getElementById('ai-report-content');
-  if(content) {
-    content.innerHTML = '<div style="text-align:center;padding:32px 16px;color:var(--text3);"><div style="font-size:40px;margin-bottom:12px;">🤖</div><div style="font-size:14px;">กดปุ่ม "สร้างรายงาน AI" เพื่อวิเคราะห์ข้อมูลห้องเรียน</div></div>';
-  }
-}
-
-function closeAIReport() {
-  const modal = document.getElementById('ai-report-modal');
-  if(modal) modal.style.display = 'none';
-}
-
-async function generateAIReport() {
-  if(!isPremium()) { showUpgradeModal('ฟีเจอร์ AI สรุปรายงาน สำหรับ Premium เท่านั้น'); return; }
-
-  const room = document.getElementById('ai-room-sel')?.value || '';
-  const subj = document.getElementById('ai-subj-sel')?.value || '';
-  const lang = document.getElementById('ai-lang-sel')?.value || 'th';
-
-  const btn = document.getElementById('ai-generate-btn');
-  const content = document.getElementById('ai-report-content');
-  if(btn) { btn.disabled = true; btn.textContent = '⏳ กำลังวิเคราะห์...'; }
-  if(content) content.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text3);">⏳ AI กำลังวิเคราะห์ข้อมูล...</div>';
-
-  try {
-    // Build data
-    let students = DB.students;
-    if(room) students = students.filter(s => s.room === room);
-
-    let homeworks = DB.homeworks;
-    if(subj) homeworks = homeworks.filter(h => h.subject === subj);
-
-    const hwNums = new Set(homeworks.map(h => h.num));
-    const subs = Object.values(DB.submissions).filter(s =>
-      hwNums.has(s.hwNum) && (!room || s.room === room)
-    );
-
-    // Stats per student
-    const stuStats = students.map(stu => {
-      const stuSubs = subs.filter(s => s.sid === stu.id);
-      const submitted = stuSubs.length;
-      const avgScore = submitted > 0
-        ? Math.round(stuSubs.reduce((a,s) => a + (s.score/s.maxScore*100), 0) / submitted)
-        : 0;
-      return { name: stu.name, room: stu.room, submitted, total: homeworks.length, avgScore };
-    });
-
-    // Overall stats
-    const totalStu = stuStats.length;
-    const avgSubmit = totalStu > 0 ? (stuStats.reduce((a,s)=>a+s.submitted,0)/totalStu).toFixed(1) : 0;
-    const avgScore = totalStu > 0 ? Math.round(stuStats.reduce((a,s)=>a+s.avgScore,0)/totalStu) : 0;
-    const atRisk = stuStats.filter(s => s.submitted < homeworks.length * 0.5).length;
-
-    const langPrompt = lang === 'th'
-      ? 'ตอบเป็นภาษาไทย ใช้ภาษาที่เข้าใจง่าย เหมาะกับครูไทย'
-      : 'Reply in English. Keep it clear and professional.';
-
-    const prompt = `${langPrompt}
-
-คุณเป็น AI ผู้ช่วยครู วิเคราะห์ข้อมูลการส่งงานนักเรียนต่อไปนี้และสร้างรายงานสรุปห้องเรียน:
-
-**ข้อมูลภาพรวม:**
-- ${room ? `ห้อง: ${room}` : 'ทุกห้อง'} | ${subj ? `วิชา: ${subj}` : 'ทุกวิชา'}
-- จำนวนนักเรียน: ${totalStu} คน
-- จำนวนงานทั้งหมด: ${homeworks.length} ชิ้น
-- ส่งงานเฉลี่ย: ${avgSubmit} ชิ้น/คน
-- คะแนนเฉลี่ย: ${avgScore}%
-- นักเรียนเสี่ยง (ส่งงานน้อยกว่า 50%): ${atRisk} คน
-
-**รายชื่อนักเรียนที่น่าเป็นห่วง (ส่งงานน้อยกว่า 50%):**
-${stuStats.filter(s=>s.submitted < homeworks.length*0.5).map(s=>`- ${s.name} (${s.room}): ส่ง ${s.submitted}/${s.total} ชิ้น คะแนนเฉลี่ย ${s.avgScore}%`).join('\n') || 'ไม่มี'}
-
-**สรุปภาพรวมนักเรียน (top 10 ตามคะแนน):**
-${stuStats.sort((a,b)=>b.avgScore-a.avgScore).slice(0,10).map(s=>`- ${s.name}: ${s.submitted}/${s.total} ชิ้น (${s.avgScore}%)`).join('\n')}
-
-กรุณาสร้างรายงานประกอบด้วย:
-1. สรุปภาพรวมห้องเรียน
-2. จุดเด่นและข้อดี
-3. ปัญหาและจุดที่ต้องปรับปรุง
-4. นักเรียนที่ต้องติดตามเป็นพิเศษ
-5. ข้อเสนอแนะสำหรับครู
-
-ใช้ emoji เพื่อให้อ่านง่าย ตอบในรูปแบบที่อ่านสบาย ไม่ต้องใช้ markdown heading`;
-
-    const data = await callClaude({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 1500,
-      messages: [{ role: 'user', content: prompt }]
-    });
-    const text = data.content?.[0]?.text || 'ไม่สามารถสร้างรายงานได้';
-
-    if(content) {
-      content.innerHTML = `
-        <div style="font-size:14px;line-height:1.8;color:var(--text);white-space:pre-wrap;font-family:Sarabun,sans-serif;">${text}</div>
-        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);text-align:center;">
-          สร้างโดย Claude AI · ${new Date().toLocaleString('th-TH')}
-        </div>`;
-    }
-  } catch(err) {
-    if(content) content.innerHTML = `<div style="text-align:center;padding:24px;color:#EF4444;"><div style="font-size:24px;">⚠️</div><div style="margin-top:8px;">เกิดข้อผิดพลาด: ${err.message}</div></div>`;
-  } finally {
-    if(btn) { btn.disabled = false; btn.innerHTML = '✨ สร้างรายงาน AI'; }
-  }
-}
 
 // ╔══════════════════════════════════════════════════════╗
 // ║  PREMIUM EXPIRY & LOCKED DATA SYSTEM                ║
@@ -9561,66 +9140,6 @@ function exportAttendanceExcel() {
 }
 
 // ใบเช็คชื่อรายเดือน (แบบฟอร์มเปล่าสำหรับเขียนมือ) — ตามแบบฟอร์มกระดาษของโรงเรียน
-function exportAttendanceBlankFormPDF() {
-  if(!checkFeatureGate('export_pdf','Export PDF')) return;
-  if(!isPremium()) { showUpgradeModal('Export PDF เฉพาะ Premium 🔒'); return; }
-  const room = document.getElementById('att-room-sel')?.value || '';
-  if(!room) { toast('กรุณาเลือกห้องก่อน','warn'); return; }
-  const dateStr = document.getElementById('att-date')?.value || _attLocalDate();
-  const d = new Date(dateStr);
-  const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-  const monthTxt = thMonths[d.getMonth()];
-  const yearBE = d.getFullYear() + 543;
-  const acadYear = d.getMonth() >= 4 ? yearBE : yearBE - 1; // ปีการศึกษาเริ่ม พ.ค.
-  let school = lsGet('school_name');
-  if(!school) {
-    school = (prompt('ชื่อโรงเรียน (ใช้พิมพ์หัวใบเช็คชื่อ — จำไว้ให้ครั้งต่อไป)', 'โรงเรียน') || '').trim();
-    if(school) lsSet('school_name', school);
-  }
-  const roomLabel = /^ม\./.test(room) ? 'ชั้นมัธยมศึกษาปีที่ ' + room.replace(/^ม\./,'') : 'ห้อง ' + room;
-  const students = _attActiveStudents(room);
-  const COLS = 15, BLANK = 2;
-  const total = students.length + BLANK;
-  let body = '';
-  for(let i = 0; i < total; i++) {
-    const s = students[i];
-    const thick = ((i + 1) % 5 === 0) ? ' class="g5"' : '';
-    body += `<tr${thick}><td class="id">${s ? escapeHtml(String(s.id)) : ''}</td><td class="nm">${s ? escapeHtml(s.name) : ''}</td>${'<td></td>'.repeat(COLS)}</tr>`;
-  }
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-    <title>ใบเช็คชื่อ ${room}</title>
-    <style>
-      @page{size:A4 portrait;margin:9mm 8mm;}
-      *{font-family:Sarabun,sans-serif;box-sizing:border-box;margin:0;padding:0;}
-      body{color:#000;font-size:11pt;}
-      .h{text-align:center;font-weight:700;font-size:13pt;line-height:1.55;}
-      .h2{text-align:center;font-weight:700;font-size:12pt;line-height:1.55;}
-      .mon{font-weight:700;font-size:12pt;margin:2px 0 4px 8mm;}
-      .dots{display:inline-block;border-bottom:1px dotted #000;min-width:70mm;text-align:center;}
-      table{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000;}
-      th,td{border:1px solid #000;height:6.1mm;padding:0 1.5mm;font-size:10.5pt;overflow:hidden;white-space:nowrap;}
-      th{font-weight:700;text-align:center;font-size:9.5pt;padding:0 .5mm;height:7mm;border-bottom:2px solid #000;}
-      td.id{text-align:center;}
-      td.nm{text-align:left;}
-      tr.g5 td{border-bottom:2px solid #000;}
-      thead{display:table-header-group;}
-      tr{page-break-inside:avoid;}
-    </style></head><body>
-    <div class="h">รายชื่อนักเรียน${roomLabel.startsWith('ชั้น')?roomLabel:' '+roomLabel} ปีการศึกษา ${acadYear} ${escapeHtml(school||'')}</div>
-    <div class="h2">ครูที่ปรึกษา : <span class="dots" style="min-width:90mm;">&nbsp;</span></div>
-    <div class="mon">ประจำเดือน <span class="dots">${monthTxt}</span> พ.ศ. <span class="dots" style="min-width:45mm;">${yearBE}</span></div>
-    <table><colgroup><col style="width:22mm"><col style="width:56mm">${'<col>'.repeat(COLS)}</colgroup>
-    <thead><tr><th>เลขประจำตัว</th><th>ชื่อ - สกุล</th>${'<th></th>'.repeat(COLS)}</tr></thead>
-    <tbody>${body}</tbody></table>
-  </body></html>`;
-  const win = window.open('','_blank','width=800,height=900');
-  if(!win) { toast('กรุณาอนุญาต Popup เพื่อ Export PDF','warn'); return; }
-  win.document.write(html);
-  win.document.close();
-  win.onload = () => setTimeout(() => { win.focus(); win.print(); }, 800);
-  toast('✅ สร้างใบเช็คชื่อ '+room+' แล้ว');
-}
 
 // รายงานเช็คชื่อรายวัน (แบบเดิม) — เก็บไว้เผื่อใช้
 function exportAttendancePDF() {
@@ -9693,7 +9212,6 @@ function isBypassAccount() {
 
 const FEATURE_DEFS = [
   { key:'attendance',   icon:'📋', label:'เช็คชื่อ',          plan:'Premium', desc:'หน้าเช็คชื่อนักเรียน + Export' },
-  { key:'ai_report',    icon:'🤖', label:'AI สรุปรายงาน',     plan:'Premium', desc:'วิเคราะห์ข้อมูลด้วย AI' },
   { key:'export_excel', icon:'📊', label:'Export Excel',       plan:'Premium', desc:'ดาวน์โหลดรายงาน Excel' },
   { key:'export_pdf',   icon:'📄', label:'Export PDF',         plan:'Premium', desc:'ดาวน์โหลดรายงาน PDF' },
   { key:'grade',        icon:'🎓', label:'จัดการเกรด',         plan:'Premium', desc:'คำนวณและ Export เกรด' },
@@ -10161,12 +9679,6 @@ async function clearAttendanceData() {
 // ============================================================
 //  [Ver6.8] ฟังก์ชันที่ปุ่มใน index.html เรียกแต่เดิมยังไม่มี
 // ============================================================
-function toggleApiKeyVisibility(){ return; 
-  var el=document.getElementById('sa-anthropic-key'),b=document.getElementById('api-key-toggle');
-  if(!el)return;
-  if(el.type==='password'){el.type='text';if(b)b.textContent='ซ่อน';}
-  else{el.type='password';if(b)b.textContent='แสดง';}
-}
 async function _loadApiKeyStatus(){
   var st=document.getElementById('sa-api-key-status'); if(st){st.style.color='var(--text3)';st.textContent='ยังไม่ได้ทดสอบ — กดปุ่มด้านล่าง';}
 }
