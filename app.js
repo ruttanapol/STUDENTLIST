@@ -4862,6 +4862,28 @@ async function deleteSubjectFull(name) {
 }
 
 
+function subjRoomsHtml(hws){
+  if(!hws.length)return '';
+  var by={};
+  hws.forEach(function(h){var r=h.room||'';(by[r]=by[r]||[]).push(h);});
+  var rooms=Object.keys(by).sort(function(a,b){return a.localeCompare(b,'th',{numeric:true});});
+  var one=rooms.length===1;
+  return '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);">'
+    +'<div style="font-size:12px;color:var(--text2);margin-bottom:6px;">ห้องที่เรียน</div>'
+    +rooms.map(function(r){
+      var list=by[r].slice().sort(function(a,b){return a.num-b.num;});
+      var tot=list.reduce(function(sum,h){return sum+(h.maxScore||100);},0);
+      var warn=tot!==100;
+      return '<details'+(one?' open':'')+' style="margin-bottom:6px;border:1px solid '+(warn?'#FCD34D':'var(--border)')+';background:'+(warn?'#FFFBEB':'#fff')+';border-radius:10px;padding:8px 10px;">'
+        +'<summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;font-size:14px;font-weight:700;color:var(--text);">'
+        +'<span>'+(r?escapeHtml(r):'ทุกห้อง')+'</span>'
+        +'<span style="font-size:12px;font-weight:600;color:'+(warn?'#B45309':'var(--text2)')+';">'+list.length+' งาน · รวม '+tot+' คะแนน'+(warn?' ⚠️':'')+'</span></summary>'
+        +'<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">'
+        +list.map(function(h){return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><span style="min-width:0;word-break:break-word;">งาน '+h.num+' · '+escapeHtml(h.title||'')+'</span><span style="flex:none;color:var(--text2);font-weight:700;">'+(h.maxScore||100)+'</span></div>';}).join('')
+        +'</div></details>';
+    }).join('')+'</div>';
+}
+
 function renderSubjectsFull() {
   const el = document.getElementById('subj-full-list');
   if(!el) return;
@@ -4882,17 +4904,15 @@ function renderSubjectsFull() {
   el.innerHTML = curSubjects.map(s => {
     const name = typeof s === 'string' ? s : s.name;
     const hwsInSubj = termHWs().filter(h=>h.subject===name);
-    const actualMaxSum = hwsInSubj.reduce((sum,h)=>sum+(h.maxScore||100),0);
     return `<div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:14px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <div style="font-size:15px;font-weight:700;color:var(--text);">${escapeHtml(name)}</div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:11px;background:var(--blue-light);color:var(--blue-dark);padding:2px 8px;border-radius:20px;font-weight:700;">รวม ${actualMaxSum} คะแนน</span>
-          <span style="font-size:11px;background:var(--green-light);color:var(--green-dark);padding:2px 8px;border-radius:20px;font-weight:700;">${hwsInSubj.length} ชิ้นงาน</span>
+          <span style="font-size:11px;background:var(--green-light);color:var(--green-dark);padding:2px 8px;border-radius:20px;font-weight:700;">${new Set(hwsInSubj.map(h=>h.room||'')).size} ห้อง · ${hwsInSubj.length} ชิ้นงาน</span>
           <button onclick="deleteSubjectFull('${name}')" style="padding:4px 10px;font-size:12px;border-radius:8px;border:1.5px solid var(--red-light);background:var(--red-light);color:var(--red);cursor:pointer;">ลบ</button>
         </div>
       </div>
-      ${hwsInSubj.length > 0 ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:4px;">${hwsInSubj.sort((a,b)=>a.num-b.num).map(h=>`<span style="font-size:11px;padding:2px 8px;background:#F8FAFC;border:1px solid var(--border);border-radius:8px;color:var(--text2);">ชิ้นที่${h.num} <b style="color:var(--text);">${h.title.substring(0,10)}</b> <span style="color:var(--green-dark);font-weight:700;">/${h.maxScore||100}</span></span>`).join('')}</div>` : ''}
+      ${subjRoomsHtml(hwsInSubj)}
     </div>`;
   }).join('');
 }
@@ -8165,7 +8185,7 @@ function _renderSGSConfig(){
       +'<div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">'+sec.name+'</div>'
       +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
       +'<span style="font-size:12px;color:#64748B;">เต็ม</span>'
-      +'<input type="number" class="sgscfg-max" data-sec="'+sec.id+'" value="'+sec.max+'" min="0" max="100" '
+      +'<input type="text" inputmode="numeric" maxlength="3" class="sgscfg-max" data-sec="'+sec.id+'" value="'+sec.max+'" '
       +'style="width:58px;padding:5px;border:1.5px solid #BFDBFE;border-radius:8px;font-size:14px;font-weight:700;text-align:center;font-family:Sarabun,sans-serif;">'
       +'<span style="font-size:11px;font-weight:700;color:'+valColor+';">'+valMsg+'</span>'
       +'</div>'
@@ -8196,7 +8216,13 @@ function _renderSGSConfig(){
   document.querySelectorAll('.sgscfg-max').forEach(function(inp){
     inp.oninput=function(){
       var sec=_sgsCfg.sections.find(function(s){return s.id===inp.dataset.sec;});
-      if(sec){sec.max=parseInt(inp.value)||0;_renderSGSConfig();}
+      if(sec){
+        sec.max=Math.min(100,parseInt(String(inp.value).replace(/\D/g,''))||0);
+        var sid=inp.dataset.sec;
+        _renderSGSConfig();
+        var ni=document.querySelector('.sgscfg-max[data-sec="'+sid+'"]');
+        if(ni){ni.focus();try{var L=ni.value.length;ni.setSelectionRange(L,L);}catch(e){}}
+      }
     };
   });
 }
