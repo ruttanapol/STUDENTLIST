@@ -722,3 +722,14 @@ input.ios-sw{-webkit-appearance:none;appearance:none;flex:none;width:51px!import
 input.ios-sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .25s;}
 input.ios-sw:checked{background:#67C46A;}
 input.ios-sw:checked::after{transform:translateX(20px);}
+
+
+/* ===== หน้านักเรียน: จัดเลย์เอาต์ใหม่ ===== */
+.stu-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;margin-bottom:12px;}
+.stu-card{background:#fff;border:1.5px solid var(--border);border-radius:16px;padding:10px 12px;min-width:0;}
+#stu-ctrl-box #stu-help-box button{margin-bottom:0!important;padding:8px 6px!important;font-size:13px!important;border-radius:10px!important;}
+#stu-ctrl-box #stu-term-tab-bar{margin-bottom:0!important;}
+#stu-ctrl-box #stu-term-tab-bar button,#stu-ctrl-box #stu-term-tab-bar .term-tab{flex:1;padding:7px 4px!important;font-size:13px!important;border-radius:10px!important;}
+#stu-score-slot .score-hero{margin-bottom:0;width:100%;padding:12px 10px;display:flex;flex-direction:column;justify-content:center;}
+#stu-score-slot .score-hero-num{font-size:34px;}
+#stu-score-slot .score-hero-num span{font-size:16px;}
