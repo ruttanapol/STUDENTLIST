@@ -2103,6 +2103,7 @@ function calcGradeConversion(){
 
 // ===== ตัวละครประจำตัวนักเรียน (สุ่มคงที่จากรหัส + สุ่มใหม่ได้ เก็บในเครื่อง) =====
 var STU_AVATARS=['🐱','🐶','🦊','🐼','🐨','🦁','🐯','🐸','🐵','🐰','🐻','🐧','🦄','🐙','🦉','🐢','🐳','🦋','🐝','🐞','🤖','👽','🦖','🐲'];
+var STU_AV_N=39;
 var STU_AV_BG=[['#FDE68A','#F59E0B'],['#BFDBFE','#3B82F6'],['#FBCFE8','#EC4899'],['#BBF7D0','#22C55E'],['#DDD6FE','#8B5CF6'],['#FECACA','#EF4444'],['#A5F3FC','#06B6D4'],['#FED7AA','#F97316']];
 function _stuHash(str){var h=2166136261;str=String(str);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function _stuAvKey(sid){return 'tg_avatar_'+(_currentStuTeacher?_currentStuTeacher.id:'')+'_'+sid;}
@@ -2110,14 +2111,15 @@ function stuAvatarSeed(sid){var v=null;try{v=localStorage.getItem(_stuAvKey(sid)
 function stuAvatarReroll(){
   var sid=_currentStuId;if(!sid)return;
   var cur=stuAvatarSeed(sid),n;
-  do{n=Math.floor(Math.random()*1000000);}while(STU_AVATARS[(_stuHash('a'+n))%STU_AVATARS.length]===STU_AVATARS[(_stuHash('a'+cur))%STU_AVATARS.length]);
+  do{n=Math.floor(Math.random()*1000000);}while((_stuHash('a'+n))%STU_AV_N===(_stuHash('a'+cur))%STU_AV_N);
   try{localStorage.setItem(_stuAvKey(sid),String(n));}catch(e){}
   if(_currentStuDB)renderStudentView(_currentStuDB.student,_currentStuDB);
 }
 function stuAvatarHtml(sid,size,ring,badge){
-  var seed=stuAvatarSeed(sid),em=STU_AVATARS[_stuHash('a'+seed)%STU_AVATARS.length],bg=STU_AV_BG[_stuHash('b'+seed)%STU_AV_BG.length];
+  var seed=stuAvatarSeed(sid),ai=_stuHash('a'+seed)%STU_AV_N,em=STU_AVATARS[ai%STU_AVATARS.length],bg=STU_AV_BG[_stuHash('b'+seed)%STU_AV_BG.length];
+  var inner='<img src="avatars/s'+(ai<9?'0':'')+(ai+1)+'.png" alt="" draggable="false" style="width:86%;height:86%;object-fit:contain;display:block;" onerror="this.outerHTML=this.getAttribute(\'data-em\')" data-em="'+em+'">';
   return '<div style="position:relative;width:'+size+'px;height:'+size+'px;flex:none;">'
-    +'<div style="width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,'+bg[0]+','+bg[1]+');border:3px solid '+(ring||'#fff')+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;">'+em+'</div>'
+    +'<div style="width:100%;height:100%;border-radius:50%;background:'+bg[0]+';border:3px solid '+(ring||'#fff')+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;overflow:hidden;">'+inner+'</div>'
     +(badge?'<div style="position:absolute;top:-6px;right:-6px;font-size:'+Math.round(size*0.34)+'px;">'+badge+'</div>':'')
     +'<button type="button" onclick="stuAvatarReroll()" title="สุ่มตัวละครใหม่" style="position:absolute;right:-6px;bottom:-4px;width:'+Math.round(size*0.42)+'px;height:'+Math.round(size*0.42)+'px;border-radius:50%;border:2px solid #fff;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:'+Math.round(size*0.26)+'px;line-height:1;padding:0;cursor:pointer;">🎲</button></div>';
 }
