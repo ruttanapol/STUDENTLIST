@@ -2134,7 +2134,7 @@ function stuTeacherCardRender(){
   var box=document.getElementById('stu-teacher-slot');if(!box)return;
   var t=_currentStuTeacher,tn=t&&t.display_name?t.display_name:'',ta=t&&t.avatar_url?t.avatar_url:'';
   if(!tn){box.innerHTML='<div style="font-size:12px;color:var(--text3);">ครูผู้สอน</div>';return;}
-  var size=(window.innerWidth||400)>=700?80:48;
+  var size=(window.innerWidth||400)>=700?64:48;
   var tp=ta?'<img src="'+escapeHtml(ta)+'" alt="" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;border:2px solid var(--blue-light,#DBEAFE);flex:none;display:block;">'
     :'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:var(--blue-light,#DBEAFE);color:var(--blue-dark,#1D4ED8);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.45)+'px;flex:none;">'+escapeHtml((tn.replace(/^ครู/,'')||'ค').substring(0,1))+'</div>';
   // ตัดบรรทัดที่ช่องว่างแรก (ชื่อ / นามสกุล) ไม่ใช้ ...
@@ -2225,7 +2225,7 @@ function renderStudentView(s, stuDB){
   (function(){
     var ring=(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff';
     var bdg=(done.length&&done.length===roomHWs.length)?'🏅':'';
-    var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?110:84,ring,bdg);
+    var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?136:84,ring,bdg);
     stuApplyAvTheme(s.id);
     var sl=document.getElementById('stu-score-slot');
     if(sl)sl.innerHTML='<div class="score-hero"><div class="score-hero-lbl">🏆 คะแนนรวมทั้งหมด</div>'

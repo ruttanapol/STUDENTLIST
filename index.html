@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.20';
+var APP_VER='8.21';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.20">
+<link rel="stylesheet" href="style.css?v=8.21">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -1912,7 +1912,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     </div>
   </div>
   <div class="toast-slot"><div id="toast-stu" class="tbar"></div></div>
-  <div style="padding:16px 16px 80px;">
+  <div class="stu-wrap" style="padding:16px 16px 80px;">
+    <div id="stu-top">
     <div class="stu-grid">
       <div class="stu-card" id="stu-info-card" style="display:flex;align-items:center;gap:10px;">
         <div id="stu-topbar-avatar" style="flex:none;"></div>
@@ -1930,6 +1931,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     <div class="stu-grid r2">
       <div id="stu-score-slot" style="display:flex;"></div>
       <div class="stu-card" id="stu-teacher-slot" style="display:flex;align-items:center;gap:10px;"></div>
+    </div>
     </div>
     <div id="stu-online-box"></div>
     <div id="stu-content"></div>
@@ -2447,7 +2449,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.20"></script>
+<script src="app.js?v=8.21"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
