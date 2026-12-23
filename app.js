@@ -966,22 +966,24 @@ async function sbImportStudents(students) {
   if(USE_SUPABASE) {
     const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
     const rows = students.map(s => ({id:s.id, name:s.name, room:s.room, teacher_id:tid}));
-    const CHUNK = 50;
+    const CHUNK = 200;
     for(let i = 0; i < rows.length; i += CHUNK) {
       const chunk = rows.slice(i, i + CHUNK);
 
-      // ลอง upsert ด้วย composite constraint ก่อน
-      let {error} = await SB.from('students').upsert(chunk, {onConflict:'id,teacher_id', ignoreDuplicates:true});
+      // กุญแจหลักของตาราง students คือ id อย่างเดียว → upsert ที่ id ส่งทีเดียวทั้งก้อน (ข้ามรหัสที่มีอยู่แล้ว)
+      let {error} = await SB.from('students').upsert(chunk, {onConflict:'id', ignoreDuplicates:true});
 
       if(error) {
-        // Fallback: ถ้า constraint ไม่มีใน DB → insert ทีละแถว ข้าม duplicate
+        // Fallback: insert ทีละแถว (ครั้งละ 10 แถวพร้อมกัน) ข้าม duplicate
         let anyFail = null;
-        for(const row of chunk) {
-          const {error: e2} = await SB.from('students').insert(row);
-          if(e2) {
-            if(e2.code === '23505' || (e2.message||'').includes('duplicate')) continue;
+        for(let j = 0; j < chunk.length; j += 10) {
+          const res = await Promise.all(chunk.slice(j, j + 10).map(row => SB.from('students').insert(row)));
+          res.forEach(r => {
+            const e2 = r.error;
+            if(!e2) return;
+            if(e2.code === '23505' || (e2.message||'').includes('duplicate')) return;
             anyFail = e2;
-          }
+          });
         }
         if(anyFail) throw anyFail;
       }
