@@ -7862,6 +7862,13 @@ function _sgsRenderTable(){
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;">สถานะ</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">เกลี่ย</th>'
     +'</tr>'
+    +'<tr style="background:#FFF7ED;">'
+    +'<td colspan="3" style="padding:6px 10px;font-size:12px;font-weight:700;color:#B45309;text-align:right;">คะแนนขั้นต่ำ:</td>';
+  _sgsCfg.sections.forEach(function(sec){
+    html+='<td style="padding:3px;text-align:center;"><input type="number" class="sgs-min-inp" data-sec="'+sec.id+'" min="0" max="'+sec.max+'" value="'+(sec.minScore||'')+'" placeholder="0" style="width:58px;height:28px;border:1.5px solid #FCD34D;border-radius:7px;text-align:center;font-size:12px;font-weight:700;font-family:Sarabun,sans-serif;background:#FFFBEB;outline:none;"></td>';
+  });
+  html+='<td colspan="3" style="padding:6px;font-size:10px;color:#B45309;text-align:center;">เกลี่ยจะไม่ลดต่ำกว่านี้</td>'
+    +'</tr>'
     +'</thead><tbody>';
   stus.forEach(function(s,i){
     var actual=Math.round(_sgsCalcActual(s.id));
