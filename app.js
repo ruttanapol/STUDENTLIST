@@ -178,6 +178,26 @@ function checkSetupOnLoad() {
 
 // Auto restore session หลัง page reload (ถ้าครูเคย login อยู่)
 async function tryRestoreSession(){
+  var ok=await _tryRestoreOnce();
+  if(ok)return true;
+  var has=false;try{has=!!localStorage.getItem('sb-session');}catch(e){}
+  if(has&&!CURRENT_TEACHER){ // มี session ค้างอยู่แต่โหลดไม่สำเร็จ (เน็ต/ล็อกชั่วคราว) ลองอีกรอบก่อนส่งไปหน้า login
+    await new Promise(function(r){setTimeout(r,600);});
+    ok=await _tryRestoreOnce();
+    if(!ok){await new Promise(function(r){setTimeout(r,1500);});ok=await _tryRestoreOnce();}
+  }
+  if(ok)return true;
+  return await _tryRestoreStudent();
+}
+async function _tryRestoreStudent(){
+  try{
+    var s=JSON.parse(sessionStorage.getItem('tg_stu_sess')||'null');
+    if(!s||!s.sid||!s.teacher||!s.teacher.id||Date.now()-(s.at||0)>30*864e5)return false;
+    STU_SELECTED_TEACHER=s.teacher;
+    return await loginStudent(s.sid,true);
+  }catch(e){return false;}
+}
+async function _tryRestoreOnce(){
   if(!USE_SUPABASE||!SB) return false;
   try{
     let session = null;
@@ -2089,18 +2109,18 @@ function selectTeacher(id, name, username){
   document.getElementById('teacher-dropdown').style.display = 'none';
 }
 
-async function loginStudent(){
-  const sid=document.getElementById('stu-id').value.trim();
+async function loginStudent(autoSid,auto){
+  const sid=(auto&&autoSid)?String(autoSid):document.getElementById('stu-id').value.trim();
   const errEl=document.getElementById('stu-err');
   errEl.textContent='';
-  if(!sid){errEl.textContent='กรุณากรอกเลขประจำตัว';return;}
-  if(!STU_SELECTED_TEACHER){errEl.textContent='กรุณาเลือกครูผู้สอนก่อน';return;}
-  if(!USE_SUPABASE){errEl.textContent='ต้องเชื่อมต่อ Supabase';return;}
+  if(!sid){errEl.textContent='กรุณากรอกเลขประจำตัว';return false;}
+  if(!STU_SELECTED_TEACHER){errEl.textContent='กรุณาเลือกครูผู้สอนก่อน';return false;}
+  if(!USE_SUPABASE){errEl.textContent='ต้องเชื่อมต่อ Supabase';return false;}
   try{
     // โหลดข้อมูลของครูคนที่เลือก
     const tid=STU_SELECTED_TEACHER.id;
     const {data:stuData,error:stuErr}=await SB.from('students').select('*').eq('id',sid).eq('teacher_id',tid).single();
-    if(stuErr||!stuData){errEl.textContent='ไม่พบรหัสนักเรียนนี้ในรายชื่อของ'+STU_SELECTED_TEACHER.display_name;return;}
+    if(stuErr||!stuData){if(auto){try{sessionStorage.removeItem('tg_stu_sess');}catch(e){}STU_SELECTED_TEACHER=null;errEl.textContent='';return false;}errEl.textContent='ไม่พบรหัสนักเรียนนี้ในรายชื่อของ'+STU_SELECTED_TEACHER.display_name;return false;}
     // โหลด submissions ของนักเรียนคนนี้จากครูคนนี้
     const {data:subData}=await SB.from('submissions').select('*').eq('student_id',sid).eq('teacher_id',tid);
     const {data:hwData}=await SB.from('homeworks').select('*').eq('teacher_id',tid).eq('room',stuData.room).order('num');
@@ -2127,14 +2147,17 @@ async function loginStudent(){
     _currentStuId=sid;
     _currentStuDB=stuDB;
     _currentStuTeacher=STU_SELECTED_TEACHER;
+    try{sessionStorage.setItem('tg_stu_sess',JSON.stringify({sid:sid,teacher:STU_SELECTED_TEACHER,at:Date.now()}));}catch(e){}
     showScreen('s-stu');
     document.getElementById('stu-id').value='';
     // โชว์ modal เลือกเทอมเสมอ
     showTermSelectModal('student',(t)=>{ applyTermTheme(t); renderStudentView(stuDB.student,stuDB); });
-  }catch(e){errEl.textContent='เกิดข้อผิดพลาด: '+e.message;}
+    return true;
+  }catch(e){if(!auto)errEl.textContent='เกิดข้อผิดพลาด: '+e.message;return false;}
 }
 
 function logout(){
+  try{sessionStorage.removeItem('tg_stu_sess');}catch(e){}
   if(scanning)stopScan();
   _currentStuId=null;
   _currentStuDB=null;
