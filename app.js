@@ -7803,13 +7803,18 @@ function _sgsRawTot(sid){
   return {got:Math.round(got*10)/10,mx:mx};
 }
 function _sgsAutoDistribute(sid){
+  // เกลี่ยเฉพาะช่องที่ติ๊กงานแล้ว ช่องที่ยังไม่ติ๊กงานปล่อยว่าง
   var actual=Math.round(_sgsCalcActual(sid));
   if(!_sgsScores[sid]) _sgsScores[sid]={};
-  var secs=_sgsCfg.sections;
+  _sgsCfg.sections.forEach(function(sec){if(!sec.hws.length)_sgsScores[sid][sec.id]=null;});
+  var secs=_sgsCfg.sections.filter(function(sec){return sec.hws.length>0;});
+  if(!secs.length)return _sgsScores[sid];
+  var tMax=secs.reduce(function(sum,sec){return sum+sec.max;},0);
+  var target=Math.round(actual*tMax/100);
   // Step1: สัดส่วน largest-remainder → integer
   var raw=secs.map(function(sec){return actual*(sec.max/100);});
   var floors=raw.map(function(v){return Math.floor(v);});
-  var leftover=actual-floors.reduce(function(s,v){return s+v;},0);
+  var leftover=target-floors.reduce(function(s,v){return s+v;},0);
   raw.map(function(v,i){return {i:i,r:v-floors[i]};}).sort(function(a,b){return b.r-a.r;}).forEach(function(o,k){if(k<leftover)floors[o.i]++;});
   var scores=floors.slice();
   // Step2: apply minScore → เพิ่ม locked, ลด free
@@ -7826,11 +7831,11 @@ function _sgsAutoDistribute(sid){
       cut=Math.min(cut,scores[i]);scores[i]-=cut;remaining-=cut;
     });
   }
-  // Step3: fix rounding → sum = actual
+  // Step3: fix rounding → sum = target
   var sum=scores.reduce(function(s,v){return s+v;},0);
-  var diff=actual-sum;
+  var diff=target-sum;
   if(diff!==0){var ai=freeIdx.length>0?freeIdx[freeIdx.length-1]:secs.length-1;scores[ai]=Math.max(0,scores[ai]+diff);}
-  secs.forEach(function(sec,i){_sgsScores[sid][sec.id]=scores[i];});
+  secs.forEach(function(sec,i){_sgsScores[sid][sec.id]=Math.min(sec.max,scores[i]);});
   return _sgsScores[sid];
 }
 
