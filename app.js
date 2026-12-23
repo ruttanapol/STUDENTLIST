@@ -7792,6 +7792,16 @@ function _sgsCalcActual(sid){
   return totalMax>0?Math.round(totalScore/totalMax*100*10)/10:0;
 }
 
+function _sgsRawTot(sid){
+  var hws=termHWs().filter(function(h){return !h.room||h.room===_sgsRoom;});
+  var mx=0,got=0;
+  hws.forEach(function(h){
+    mx+=(h.maxScore||100);
+    var sub=DB.submissions[subKey(sid,h.num,h.room,h.term||1)]||DB.submissions[subKey(sid,h.num,'',h.term||1)];
+    if(sub)got+=(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
+  });
+  return {got:Math.round(got*10)/10,mx:mx};
+}
 function _sgsAutoDistribute(sid){
   var actual=Math.round(_sgsCalcActual(sid));
   if(!_sgsScores[sid]) _sgsScores[sid]={};
@@ -7852,7 +7862,7 @@ function _sgsRenderTable(){
     +'<thead><tr style="background:#EFF6FF;">'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;min-width:34px;">#</th>'
     +'<th style="padding:10px 10px;border-bottom:2px solid #BFDBFE;text-align:left;min-width:140px;">ชื่อ-นามสกุล</th>'
-    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;color:#7C3AED;">คะแนนที่ได้<br><span style="font-size:10px;font-weight:400;">จาก 100</span></th>';
+    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;color:#7C3AED;">คะแนนที่ได้<br><span style="font-size:10px;font-weight:400;">เต็ม '+_sgsRawTot((stus[0]||{}).id).mx+'</span></th>';
   _sgsCfg.sections.forEach(function(sec){
     var _sm=_sgsSecMax(sec);
     html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+sec.name+'<br><span style="font-size:10px;font-weight:400;color:#64748B;">เต็ม '+sec.max+'</span>'+(!sec.hws.length?'<br><span style="font-size:10px;color:#D97706;">ยังไม่ติ๊กงาน</span>':_sm!==sec.max?'<br><span style="font-size:10px;color:#D97706;">งานที่ติ๊กเต็ม '+_sm+'</span>':'')+'</th>';
@@ -7882,7 +7892,7 @@ function _sgsRenderTable(){
     html+='<tr data-sid="'+s.id+'" style="background:'+rowBg+(isInactive?';opacity:.55':'')+';">'
       +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;color:#94A3B8;font-size:11px;">'+stuNo(s)+'</td>'
       +'<td style="padding:8px 10px;border-bottom:1px solid #F1F5F9;font-weight:600;color:'+( isInactive?'#94A3B8':'#0F172A')+';'+(isInactive?'text-decoration:line-through;':'')+'">'+s.name+'<div style="font-size:10px;color:#94A3B8;font-weight:400;">'+s.id+'</div></td>'
-      +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:700;color:#7C3AED;">'+actual+'</td>';
+      +'<td style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:700;color:#7C3AED;">'+_sgsRawTot(s.id).got+'</td>';
 
     _sgsCfg.sections.forEach(function(sec){
       var val=_sgsScores[s.id][sec.id]!=null?_sgsScores[s.id][sec.id]:'';
@@ -7964,7 +7974,7 @@ function _sgsAutoAll(){
 
 function _sgsCopyTable(){
   var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
-  var header=['เลขที่','รหัส','ชื่อ-นามสกุล','คะแนนจริง'].concat(_sgsCfg.sections.map(function(s){return s.name+'('+s.max+')';})).concat(['รวมSGS','อ่าน-คิด-วิเคราะห์','สถานะ']);
+  var header=['เลขที่','รหัส','ชื่อ-นามสกุล','คะแนนที่ได้'].concat(_sgsCfg.sections.map(function(s){return s.name+'('+s.max+')';})).concat(['รวมSGS','อ่าน-คิด-วิเคราะห์','สถานะ']);
   var rows=[header.join('\t')];
   stus.forEach(function(s,i){
     var actual=_sgsCalcActual(s.id);
@@ -7972,7 +7982,7 @@ function _sgsCopyTable(){
     var tot=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[s.id]&&_sgsScores[s.id][sec.id])||0);},0);
     tot=Math.round(tot*100)/100;
     var ok=Math.abs(tot-actual)<0.01;
-    rows.push([stuNo(s),s.id,s.name,actual].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).join('\t'));
+    rows.push([stuNo(s),s.id,s.name,_sgsRawTot(s.id).got].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).join('\t'));
   });
   if(navigator.clipboard){
     navigator.clipboard.writeText(rows.join('\n')).then(function(){if(typeof toast==='function')toast('คัดลอกตารางแล้ว ✅');});
@@ -7998,7 +8008,7 @@ function _sgsPrint(){
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;color:#999;font-size:11px;">'+stuNo(s)+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;font-size:11px;color:#999;">'+(s.id)+'</td>'+
       '<td style="padding:6px 8px;border:1px solid #ccc;font-weight:600;'+(isInactive?'text-decoration:line-through;color:#94A3B8;':'')+'">'+s.name+(isInactive?' '+(stLabel[s.status]||''):'')+'</td>'+
-      '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:700;color:#7C3AED;">'+actual+'</td>'+
+      '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:700;color:#7C3AED;">'+_sgsRawTot(s.id).got+'</td>'+
       secCells+
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:800;font-size:14px;color:'+(ok?'#16A34A':'#DC2626')+';">'+sgsTotal+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:800;font-size:15px;color:'+rtaColor(calcRTA(actual))+';">'+calcRTA(actual)+'</td>'+
@@ -8023,7 +8033,7 @@ function _sgsPrint(){
     '<th style="padding:8px 6px;border:1px solid #ccc;width:36px;text-align:center;">#</th>'+
     '<th style="padding:8px 6px;border:1px solid #ccc;width:80px;text-align:center;">รหัส</th>'+
     '<th style="padding:8px 6px;border:1px solid #ccc;text-align:left;min-width:140px;">ชื่อ-นามสกุล</th>'+
-    '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;color:#7C3AED;">คะแนนจริง<br><span style="font-weight:400;">/100</span></th>'+
+    '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;color:#7C3AED;">คะแนนที่ได้<br><span style="font-weight:400;">เต็ม '+(stus.length?_sgsRawTot(stus[0].id).mx:100)+'</span></th>'+
     secHeaders+
     '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;background:#F0FDF4;color:#16A34A;">รวม SGS</th>'+
     '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;color:#16A34A;">อ่าน-คิด-วิเคราะห์<br>/3</th>'+'<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;width:40px;">✓</th>'+
