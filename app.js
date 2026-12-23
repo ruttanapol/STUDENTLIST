@@ -1350,6 +1350,7 @@ function showProfileModal(){
     document.getElementById('profile-display-name').value=data.display_name||'';
     _profileTagsRender(Array.isArray(data.subject_tags)?data.subject_tags:[]);
     _profileSchoolInit(data);
+    (function(){var cb=document.getElementById('profile-rank-on');if(cb)cb.checked=!(DB.calcPub&&DB.calcPub.__rank&&DB.calcPub.__rank.off);})();
     document.getElementById('profile-email').value=data.email||'';
     // โหลดรูปโปรไฟล์
 const prev = document.getElementById('profile-avatar-preview');
@@ -1390,6 +1391,11 @@ async function saveProfile(){
       first_name:firstName, last_name:lastName, username, display_name:displayName
     }).eq('id',CURRENT_TEACHER.id);
     if(error)throw error;
+    try{
+      var _rcb=document.getElementById('profile-rank-on');
+      if(_rcb){var _wasOff=!!(DB.calcPub&&DB.calcPub.__rank&&DB.calcPub.__rank.off);
+        if(_rcb.checked===_wasOff){DB.calcPub=DB.calcPub||{};if(_rcb.checked)delete DB.calcPub.__rank;else DB.calcPub.__rank={off:true};await sbSaveSettings('online_links_pub',DB.calcPub);}}
+    }catch(e4){}
     // โรงเรียน + กลุ่มสาระ (แยกบันทึก เพื่อไม่ให้กระทบข้อมูลอื่น)
     try{
       var _sch=(document.getElementById('profile-school').value||'').trim().slice(0,80),_grp=document.getElementById('profile-subject-group').value||'';
@@ -2269,6 +2275,7 @@ function renderStudentView(s, stuDB){
   const miss=roomHWs.filter(h=>!db.submissions[subKey(s.id,h.num,h.room,h.term||1)]);
   const pct=roomHWs.length?Math.round(done.length/roomHWs.length*100):0;
   const failHWs=done.filter(h=>stuPassState(h,db.submissions[subKey(s.id,h.num,h.room,h.term||1)])==='fail');
+  try{stuRankRender(done.length,roomHWs.length,db);}catch(e){}
 
   // ===== รวมคะแนนทั้งหมดของนักเรียน =====
   // ชิ้นที่ส่งแล้วแต่ยังไม่มีคะแนนตัวเลข (แค่ติ๊กถูกว่าส่งแล้ว) ให้นับเป็นคะแนนเต็มของชิ้นนั้น
@@ -2433,6 +2440,36 @@ async function refreshStudentView(){
   _currentStuDB.calcpub = await calcPubLoadForStudent(tid);
 
   renderStudentView(_currentStuDB.student, _currentStuDB);
+}
+/* ===== เหรียญระดับ (นักเรียน) จาก % การส่งงาน ===== */
+var _RANKS=[['iron','Iron',0,'#6B7280'],['bronze','Bronze',20,'#B45309'],['silver','Silver',35,'#64748B'],['gold','Gold',50,'#B45309'],['platinum','Platinum',65,'#0F766E'],['diamond','Diamond',80,'#1D4ED8'],['ascendant','Ascendant',90,'#15803D'],['immortal','Immortal',95,'#BE185D'],['radiant','Radiant',100,'#B45309']];
+var _rankOpen=false;
+function stuRankIndex(pct){var k=0;_RANKS.forEach(function(r,i){if(pct>=r[2])k=i;});return k;}
+function stuRankToggle(){_rankOpen=!_rankOpen;var e=document.getElementById('stu-rank-ladder'),b=document.getElementById('stu-rank-tg');if(e)e.style.display=_rankOpen?'grid':'none';if(b)b.textContent=_rankOpen?'ซ่อนเส้นทางเหรียญ ▴':'ดูเส้นทางเหรียญ ▾';}
+function stuRankRender(done,total,db){
+  var box=document.getElementById('stu-rank-box');if(!box)return;
+  var off=db&&db.calcpub&&db.calcpub.__rank&&db.calcpub.__rank.off;
+  if(off||total<3){box.innerHTML='';return;}
+  var pct=Math.floor(done/total*100),i=stuRankIndex(pct),R=_RANKS[i],N=_RANKS[i+1];
+  var img=function(r,w,extra){return '<img src="medals/'+r[0]+'.jpg" alt="'+r[1]+'" width="'+w+'" style="display:block;width:'+w+'px;height:auto;border-radius:14px;'+(extra||'')+'">';};
+  var need=0;if(N){for(var n=1;n<=total-done;n++){if(Math.floor((done+n)/total*100)>=N[2]){need=n;break;}}}
+  var prevT=R[2],nextT=N?N[2]:100,bar=N?Math.max(4,Math.min(100,Math.round((pct-prevT)/(nextT-prevT)*100))):100;
+  var msg=!N?'ส่งครบทุกชิ้นแล้ว ยอดเยี่ยมที่สุด!':(i===0?'เริ่มต้นได้เลย ส่งงานชิ้นต่อไปเพื่อขึ้นขั้น':(need?'ส่งอีก '+need+' ชิ้น ขึ้น '+N[1]:'ใกล้ขึ้น '+N[1]+' แล้ว'));
+  box.innerHTML='<div class="stu-card" style="margin:0 0 10px;padding:12px 14px;">'
+   +'<div style="display:flex;gap:12px;align-items:center;">'
+   +'<div style="flex:none;">'+img(R,104,i===8?'" class="rank-aura':'')+'</div>'
+   +'<div style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--text2);font-weight:700;">ระดับของฉัน</div>'
+   +'<div style="font-size:22px;font-weight:800;color:'+R[3]+';line-height:1.2;">'+R[1]+'</div>'
+   +'<div style="font-size:12px;color:var(--text2);">ส่งแล้ว '+done+' จาก '+total+' ชิ้น ('+pct+'%)</div>'
+   +'<div style="height:9px;border-radius:5px;background:#E2E8F0;margin-top:7px;overflow:hidden;"><div style="height:100%;width:'+bar+'%;background:'+R[3]+';border-radius:5px;"></div></div>'
+   +(N?'<div style="display:flex;justify-content:space-between;font-size:10px;color:#94A3B8;margin-top:2px;"><span>'+R[1]+' '+prevT+'%</span><span>'+N[1]+' '+nextT+'%</span></div>':'')
+   +'<div style="font-size:13px;font-weight:700;margin-top:3px;">'+msg+'</div></div></div>'
+   +'<button id="stu-rank-tg" onclick="stuRankToggle()" style="width:100%;margin-top:8px;padding:7px;border:none;border-radius:10px;background:#F1F5F9;color:#475569;font-size:12px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">'+(_rankOpen?'ซ่อนเส้นทางเหรียญ ▴':'ดูเส้นทางเหรียญ ▾')+'</button>'
+   +'<div id="stu-rank-ladder" style="display:'+(_rankOpen?'grid':'none')+';grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;">'
+   +_RANKS.map(function(r,k){var on=k<=i;return '<div style="text-align:center;border-radius:12px;padding:4px 4px 6px;border:'+(k===i?'2px solid '+r[3]:'1px solid #E2E8F0')+';background:#fff;">'
+      +'<div style="'+(on?'':'filter:grayscale(1);opacity:.45;')+'">'+img(r,84)+'</div>'
+      +'<div style="font-size:12px;font-weight:800;margin-top:2px;color:'+(on?r[3]:'#94A3B8')+';">'+r[1]+'</div><div style="font-size:11px;color:#94A3B8;">'+r[2]+'%</div></div>';}).join('')
+   +'</div></div>';
 }
 /* ===== แจ้งครู (นักเรียน -> ครู) ===== */
 var _REQ_KINDS={score_missing:'ส่งงานแล้วแต่คะแนนไม่ขึ้น',score_wrong:'คะแนนไม่ถูกต้อง',late:'ขอส่งงานช้า / ส่งเพิ่ม',other:'เรื่องอื่น ๆ'};
