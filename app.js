@@ -4663,10 +4663,12 @@ async function confirmXLImport(){
       await sbSaveSettings('rooms', DB.rooms);
     }
     cancelXLImport();renderManage();
-    if(_lastImportedStudents.length>0)document.getElementById('qr-gen-card').style.display='';
-    toast('✅ นำเข้าแล้ว '+newStudents.length+' คน'+(skipped?' (ข้าม '+skipped+' ซ้ำ)':''));
+    const qrc=document.getElementById('qr-gen-card');
+    if(qrc&&_lastImportedStudents.length>0)qrc.style.display='';
+    actionPopupDone('นำเข้าเรียบร้อย','เพิ่ม '+newStudents.length+' คน'+(skipped?' (ข้าม '+skipped+' ซ้ำ)':''),'upload');
   } catch(e){
     const msg = e.message || String(e);
+    closeActionPopup();
     if(msg.includes('constraint') || msg.includes('unique') || msg.includes('duplicate')) {
       toast('นำเข้าบางส่วนไม่สำเร็จ: รหัสนักเรียนซ้ำกับระบบ','warn');
     } else {
