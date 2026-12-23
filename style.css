@@ -784,10 +784,30 @@ img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;disp
   --green:#2E9E4F; --green-light:#DDF3E3;
   --bg:#FFF6F0; --border:#F2D2C6;
   --term-primary:#C62828; --term-primary-lt:#FDECEA;
-  --term-topbar:linear-gradient(135deg,#E53935 0%,#D32F2F 55%,#2E9E4F 100%);
-  --term-hero:linear-gradient(135deg,#E53935 0%,#D32F2F 55%,#2E9E4F 100%);
 }
-:root[data-theme="xmas"] .login-wrap{background:linear-gradient(160deg,#E53935 0%,#D32F2F 50%,#2E9E4F 100%);}
+/* แดงล้วน + ฟองแสง */
+:root[data-theme="xmas"],:root[data-theme="xmas"][data-term="2"]{
+  --term-topbar:
+    radial-gradient(circle 30px at 6% 25%,rgba(255,225,150,.30) 0 58%,rgba(255,225,150,.10) 76%,transparent 78%),
+    radial-gradient(circle 44px at 24% 85%,rgba(255,255,255,.18) 0 58%,rgba(255,255,255,.06) 76%,transparent 78%),
+    radial-gradient(circle 22px at 41% 18%,rgba(255,255,255,.22) 0 58%,rgba(255,255,255,.07) 76%,transparent 78%),
+    radial-gradient(circle 52px at 63% 70%,rgba(255,215,130,.22) 0 58%,rgba(255,215,130,.07) 76%,transparent 78%),
+    radial-gradient(circle 26px at 78% 22%,rgba(255,255,255,.24) 0 58%,rgba(255,255,255,.08) 76%,transparent 78%),
+    radial-gradient(circle 38px at 94% 78%,rgba(255,225,150,.26) 0 58%,rgba(255,225,150,.08) 76%,transparent 78%),
+    linear-gradient(135deg,#E53935 0%,#C62828 50%,#A31515 100%);
+  --term-hero:var(--term-topbar);
+}
+:root[data-theme="xmas"] .login-wrap{background:
+    radial-gradient(circle 74px at 84% 9%,rgba(255,255,255,.20) 0 58%,rgba(255,255,255,.07) 76%,transparent 78%),
+    radial-gradient(circle 46px at 10% 20%,rgba(255,225,150,.30) 0 58%,rgba(255,225,150,.10) 76%,transparent 78%),
+    radial-gradient(circle 28px at 66% 27%,rgba(255,255,255,.24) 0 58%,rgba(255,255,255,.08) 76%,transparent 78%),
+    radial-gradient(circle 90px at 92% 46%,rgba(255,215,130,.18) 0 58%,rgba(255,215,130,.06) 76%,transparent 78%),
+    radial-gradient(circle 58px at 6% 60%,rgba(255,255,255,.17) 0 58%,rgba(255,255,255,.06) 76%,transparent 78%),
+    radial-gradient(circle 34px at 30% 78%,rgba(255,225,150,.26) 0 58%,rgba(255,225,150,.08) 76%,transparent 78%),
+    radial-gradient(circle 66px at 78% 90%,rgba(255,255,255,.18) 0 58%,rgba(255,255,255,.06) 76%,transparent 78%),
+    radial-gradient(circle 24px at 52% 62%,rgba(255,255,255,.20) 0 58%,rgba(255,255,255,.07) 76%,transparent 78%),
+    radial-gradient(ellipse 80% 40% at 50% 100%,rgba(255,190,90,.22),transparent 70%),
+    linear-gradient(165deg,#E53935 0%,#C62828 45%,#A31515 100%);}
 /* --- คริสต์มาส: พื้นหลังลาย --- */
 :root.tx-bg[data-theme="xmas"] body{background-image:url(themes/xmas/bg-tile.webp);background-size:420px;}
 /* --- คริสต์มาส: ตัวตกแต่ง --- */

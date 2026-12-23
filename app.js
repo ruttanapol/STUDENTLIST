@@ -388,7 +388,7 @@ function applyTermTheme(t) {
 // ── คลังธีม (ธีมตามเทศกาล) ──
 var THEMES=[
   {id:'default',name:'ปกติ',period:'ธีมมาตรฐาน',ready:true,bar:'linear-gradient(135deg,#4F8EF7,#7C3AED)',bg:'#F0F4FF'},
-  {id:'xmas',name:'คริสต์มาส',period:'ธ.ค. · ครบชุด',ready:true,fx:'snow',bar:'linear-gradient(135deg,#E53935,#D32F2F 55%,#2E9E4F)',bg:'#FFF6F0',gar:'themes/xmas/g1.webp',stk:['s05','s06','s02','s03']},
+  {id:'xmas',name:'คริสต์มาส',period:'ธ.ค. · ครบชุด',ready:true,fx:'snow',bar:'linear-gradient(135deg,#E53935,#C62828 50%,#A31515)',bg:'#FFF6F0',gar:'themes/xmas/g1.webp',stk:['s05','s06','s02','s03']},
   {id:'newyear',name:'ปีใหม่',period:'31 ธ.ค. - 2 ม.ค.',ready:false,bar:'linear-gradient(135deg,#F59E0B,#7C3AED)',bg:'#FFFBEB'},
   {id:'songkran',name:'สงกรานต์',period:'13-15 เม.ย.',ready:false,bar:'linear-gradient(135deg,#06B6D4,#F59E0B)',bg:'#ECFEFF'},
   {id:'loykrathong',name:'ลอยกระทง',period:'พ.ย.',ready:false,bar:'linear-gradient(135deg,#F97316,#7C2D12)',bg:'#FFF7ED'},
