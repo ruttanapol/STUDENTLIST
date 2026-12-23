@@ -385,6 +385,83 @@ function applyTermTheme(t) {
   document.documentElement.dataset.term = t || 1;
 }
 
+// ── คลังธีม (ธีมตามเทศกาล) ──
+var THEMES=[
+  {id:'default',name:'ปกติ',period:'ธีมมาตรฐาน',ready:true,bar:'linear-gradient(135deg,#4F8EF7,#7C3AED)',bg:'#F0F4FF'},
+  {id:'xmas',name:'คริสต์มาส',period:'ธ.ค. · ครบชุด',ready:true,fx:'snow',bar:'linear-gradient(135deg,#C62828,#9B1C1C 55%,#1B6B2E)',bg:'#FFF6F0',gar:'themes/xmas/g1.webp',stk:['s05','s06','s02','s03']},
+  {id:'newyear',name:'ปีใหม่',period:'31 ธ.ค. - 2 ม.ค.',ready:false,bar:'linear-gradient(135deg,#F59E0B,#7C3AED)',bg:'#FFFBEB'},
+  {id:'songkran',name:'สงกรานต์',period:'13-15 เม.ย.',ready:false,bar:'linear-gradient(135deg,#06B6D4,#F59E0B)',bg:'#ECFEFF'},
+  {id:'loykrathong',name:'ลอยกระทง',period:'พ.ย.',ready:false,bar:'linear-gradient(135deg,#F97316,#7C2D12)',bg:'#FFF7ED'},
+  {id:'teacherday',name:'วันครู / วันเด็ก',period:'ม.ค.',ready:false,bar:'linear-gradient(135deg,#EC4899,#BE123C)',bg:'#FFF1F2'}
+];
+var _siteTheme={id:'default',decor:true,fx:true,bg:true};
+function _txFx(on,type){
+  var el=document.getElementById('tx-fx');
+  if(!on||!type){if(el)el.remove();return;}
+  if(el&&el.dataset.t===type)return;
+  if(el)el.remove();
+  el=document.createElement('div');el.id='tx-fx';el.dataset.t=type;
+  var h='';
+  for(var i=0;i<26;i++)h+='<i style="left:'+(Math.random()*100).toFixed(1)+'vw;--s:'+(5+Math.random()*7).toFixed(1)+'px;--d:'+(8+Math.random()*9).toFixed(1)+'s;--dl:-'+(Math.random()*14).toFixed(1)+'s;--x:'+((Math.random()-.5)*120).toFixed(0)+'px;"></i>';
+  el.innerHTML=h;document.body.appendChild(el);
+}
+function applyTheme(cfg){
+  cfg=cfg||{};
+  var th=THEMES.filter(function(t){return t.id===cfg.id&&t.ready;})[0];
+  var id=th?th.id:'default';
+  _siteTheme={id:id,decor:cfg.decor!==false,fx:cfg.fx!==false,bg:cfg.bg!==false};
+  var r=document.documentElement;
+  if(id==='default')r.removeAttribute('data-theme');else r.setAttribute('data-theme',id);
+  var on=id!=='default';
+  r.classList.toggle('tx-decor',on&&_siteTheme.decor);
+  r.classList.toggle('tx-bg',on&&_siteTheme.bg);
+  r.classList.toggle('tx-fx',on&&_siteTheme.fx&&!!(th&&th.fx));
+  _txFx(on&&_siteTheme.fx,th&&th.fx);
+}
+var _thmTry=0,_thmAt=0;
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&SB&&Date.now()-_thmAt>300000)loadSiteTheme();});
+async function loadSiteTheme(){
+  try{var c=JSON.parse(localStorage.getItem('site_theme_cache')||'null');if(c)applyTheme(c);}catch(e){}
+  try{
+    if(!USE_SUPABASE||!SB){if((_thmTry=(_thmTry||0)+1)<=8)setTimeout(loadSiteTheme,700);return;}
+    _thmAt=Date.now();
+    var res=await SB.from('settings').select('value').eq('key','site_theme').maybeSingle();
+    var v=res&&res.data&&res.data.value;
+    applyTheme(v||{id:'default'});
+    try{localStorage.setItem('site_theme_cache',JSON.stringify(_siteTheme));}catch(e){}
+  }catch(e){}
+}
+function themeGridRender(){
+  var g=document.getElementById('thm-grid');if(!g)return;
+  var d=document.getElementById('thm-decor'),f=document.getElementById('thm-fx'),b=document.getElementById('thm-bg');
+  if(d)d.checked=_siteTheme.decor;if(f)f.checked=_siteTheme.fx;if(b)b.checked=_siteTheme.bg;
+  g.innerHTML=THEMES.map(function(t){
+    var act=t.id===_siteTheme.id,pv='<div class="thm-pv" style="background:'+t.bg+'"><div class="thm-bar" style="background:'+t.bar+'"></div>';
+    if(t.gar)pv+='<div class="thm-gar" style="background-image:url('+t.gar+')"></div>';
+    (t.stk||[]).forEach(function(s,i){pv+='<img class="thm-stk" style="left:'+(6+i*38)+'px" src="themes/'+t.id+'/st/'+s+'.webp" alt="">';});
+    if(act)pv+='<span class="thm-tag">ใช้งานอยู่</span>';else if(!t.ready)pv+='<span class="thm-tag s">รอรูป</span>';
+    pv+='</div>';
+    return '<div class="thm-card'+(act?' act':'')+(t.ready?'':' soon')+'">'+pv+'<div class="thm-bd"><div class="thm-nm">'+escapeHtml(t.name)+'</div><div class="thm-dt">'+escapeHtml(t.period)+'</div>'
+      +(t.ready?'<button class="thm-btn" onclick="themeSet(\''+t.id+'\')">'+(act?'กำลังใช้':'ใช้ธีมนี้')+'</button>':'<button class="thm-btn" onclick="toast(\'ส่งรูปชุดสติกเกอร์และพวงมาลัยของธีมนี้มา แล้วจะเพิ่มให้\',\'warn\')">เพิ่มรูปตกแต่ง</button>')
+      +'</div></div>';
+  }).join('');
+}
+async function themeSave(cfg){
+  var msg=document.getElementById('thm-msg');
+  try{
+    var r=await SB.from('settings').upsert({key:'site_theme',value:cfg},{onConflict:'key'});
+    if(r&&r.error)throw r.error;
+    applyTheme(cfg);try{localStorage.setItem('site_theme_cache',JSON.stringify(_siteTheme));}catch(e){}
+    themeGridRender();
+    if(msg)msg.textContent='บันทึกแล้ว · ผู้ใช้อื่นจะเห็นธีมใหม่เมื่อเปิดหรือรีเฟรชหน้า';
+    toast('เปลี่ยนธีมแล้ว ✅');
+  }catch(e){toast('บันทึกธีมไม่สำเร็จ: '+(e&&e.message||e),'err');}
+}
+function themeSet(id){themeSave({id:id,decor:_siteTheme.decor,fx:_siteTheme.fx,bg:_siteTheme.bg});}
+function themeOptChange(){
+  var d=document.getElementById('thm-decor'),f=document.getElementById('thm-fx'),b=document.getElementById('thm-bg');
+  themeSave({id:_siteTheme.id,decor:!!(d&&d.checked),fx:!!(f&&f.checked),bg:!!(b&&b.checked)});
+}
 function _sgsResetCfg() {
   // รีเซ็ต _sgsCfg กลับเป็น default (เพื่อไม่ให้ข้อมูลเทอมเก่าค้างในฟอร์ม)
   _sgsCfg.sections.forEach(function(s){s.hws=[];s.max=s.id==='mid'||s.id==='final'?30:20;s.minScore=0;});
@@ -8463,6 +8540,7 @@ function _sgsSwitchRoom(room){
 
 window.addEventListener('load', () => {
   checkSetupOnLoad();
+  setTimeout(loadSiteTheme,0);
   checkResetRedirect();
   initMobileModals();
   // ===== BARCODE SCANNER (USB/Bluetooth) =====
@@ -9537,6 +9615,7 @@ function showSASection(id, btn) {
   if(id === 'announce') loadAnnouncementSettings();
   if(id === 'plans')    { loadPlansSettings(); loadPaymentSettings(); }
   if(id === 'contact')  loadContactSettings();
+  if(id === 'themes')   themeGridRender();
   if(id === 'system')   { loadMaintenanceStatus(); checkOrphanData(); }
   if(id === 'api')      loadAnthropicKey();
   if(id === 'security') loadBypassIds?.();

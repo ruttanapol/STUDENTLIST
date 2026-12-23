@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.40';
+var APP_VER='8.41';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.40">
+<link rel="stylesheet" href="style.css?v=8.41">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -580,6 +580,9 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <button class="sa-nav-item" id="sanav-security" onclick="showSASection('security',this)" style="display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;font-size:13px;font-weight:700;text-align:left;width:100%;background:transparent;color:#94A3B8;transition:all .15s;">
         <span style="font-size:16px;">🔒</span> ความปลอดภัย
       </button>
+      <button class="sa-nav-item" id="sanav-themes"   onclick="showSASection('themes',this)"   style="display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;font-size:13px;font-weight:700;text-align:left;width:100%;background:transparent;color:#94A3B8;transition:all .15s;">
+        <span style="font-size:16px;">🎨</span> คลังธีม
+      </button>
       <button class="sa-nav-item" id="sanav-system"   onclick="showSASection('system',this)"   style="display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;font-size:13px;font-weight:700;text-align:left;width:100%;background:transparent;color:#94A3B8;transition:all .15s;">
         <span style="font-size:16px;">⚙️</span> ระบบ
       </button>
@@ -756,6 +759,17 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       </div>
 
       <!-- ─── SECTION: ระบบ ─── -->
+      <div id="sa-sec-themes" class="sa-section" style="display:none;">
+        <div class="card">
+          <div class="card-title">🎨 คลังธีม</div>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:6px;">เลือกธีมตามเทศกาล มีผลทั้งระบบ (ครู นักเรียน หน้าเข้าสู่ระบบ)</div>
+          <div class="thm-sw"><div>ตัวตกแต่ง<small>พวงมาลัย หมวกซานต้า สติกเกอร์</small></div><input type="checkbox" id="thm-decor" checked onchange="themeOptChange()"></div>
+          <div class="thm-sw"><div>เอฟเฟกต์ตก<small>หิมะ / กลีบดอกไม้ ตามธีม</small></div><input type="checkbox" id="thm-fx" checked onchange="themeOptChange()"></div>
+          <div class="thm-sw" style="border-bottom:none;"><div>พื้นหลังลาย</div><input type="checkbox" id="thm-bg" checked onchange="themeOptChange()"></div>
+          <div id="thm-grid" class="thm-grid"></div>
+          <div id="thm-msg" style="font-size:12px;color:var(--text2);margin-top:10px;"></div>
+        </div>
+      </div>
       <div id="sa-sec-system" class="sa-section" style="display:none;">
         <div class="card" style="border-color:#FCA5A5;background:linear-gradient(135deg,#FFF5F5,#FEE2E2);margin-bottom:12px;">
           <div class="card-title" style="color:var(--red);">🗑️ ล้างข้อมูลครูที่ถูกลบ</div>
@@ -2413,7 +2427,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.40"></script>
+<script src="app.js?v=8.41"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
