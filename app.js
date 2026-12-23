@@ -7917,11 +7917,11 @@ function _agExportPDF(){
   if(!isPremium()){showUpgradeModal('Export เช็คชื่อ เฉพาะแพลน Premium 🔒');return;}
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),gb=_agBands();
-  var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:7mm;min-width:7mm;max-width:7mm;';
+  var HWm=4.9,b='border:1px solid #000;',td=b+'text-align:center;font-size:8.5pt;padding:0;height:5.8mm;line-height:1.15;',cw='width:'+HWm+'mm;min-width:'+HWm+'mm;max-width:'+HWm+'mm;';
   var grp=function(arr,keyf){var o=[];arr.forEach(function(c){var k=keyf(c);if(o.length&&o[o.length-1].k===k)o[o.length-1].n++;else o.push({k:k,n:1});});return o;};
   // แบ่งคอลัมน์เป็นหลายหน้าตามความกว้างกระดาษ: ทุกหน้าใส่หัวเรื่อง + คอลัมน์ซ้าย (เลขที่/เลขประจำตัว/ชื่อ) ซ้ำ หน้าสุดท้ายมีช่องรวม ม ส ป ก ข
-  var AVAIL=210-14-(9+17+50+15)-6,SUMW=35;
-  var colW=function(i){var c=cols[i];return (c.hol&&gb[c.id]&&gb[c.id].n===1)?15:7;};
+  var AVAIL=98,SUMW=0; // ฟอร์มโรงเรียน A4 แนวตั้ง: 20 ชั่วโมง/หน้า + ช่องรวม 5 ช่อง (กันที่ไว้ให้ทุกหน้า)
+  var colW=function(i){var c=cols[i];return (c.hol&&gb[c.id]&&gb[c.id].n===1)?HWm*2:HWm;};
   var wOf=function(a){var t=0;a.forEach(function(i){t+=colW(i);});return t;};
   var chunks=[],cur=[],w=0;
   cols.forEach(function(c,i){var wi=colW(i);if(cur.length&&w+wi>AVAIL){chunks.push(cur);cur=[];w=0;}cur.push(i);w+=wi;});
@@ -7934,7 +7934,7 @@ function _agExportPDF(){
     chunks[chunks.length-1]=l1;chunks.push(l2);
   }
   // แบ่งแถวนักเรียนเป็นช่วง ๆ ให้แต่ละหน้าพอดี (ช่วงสุดท้ายเผื่อที่ให้ช่องลงชื่อ)
-  var RMAX=31,RLAST=30,nS=stus.length,blocks=[],nBl=1;
+  var RMAX=38,RLAST=36,nS=stus.length,blocks=[],nBl=1;
   while((nBl-1)*RMAX+RLAST<nS)nBl++;
   if(nBl===1)blocks.push(stus.slice());
   else{var lastN=Math.min(RLAST,Math.ceil(nS/nBl)),rest=nS-lastN,per=Math.ceil(rest/(nBl-1)),q2=0;
@@ -7947,32 +7947,32 @@ function _agExportPDF(){
   var pages=pageList.map(function(pg,pi){
     var ix=pg.ix,bstus=pg.bs,isLastCol=pg.ci===chunks.length-1,isLast=pi===nPg-1;
     var sub=ix.map(function(i){return cols[i];}),bands=localBands(sub);
-    var cwf=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'width:15mm;min-width:15mm;max-width:15mm;':cw;};
+    var cwf=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'width:'+(HWm*2)+'mm;min-width:'+(HWm*2)+'mm;max-width:'+(HWm*2)+'mm;':cw;};
     var mo=grp(sub,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
     var wk=grp(sub,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
     var dy=sub.map(function(c){return '<th style="'+b+cwf(c)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-    var hr=sub.map(function(c,k){return '<th style="'+b+cwf(c)+'padding:0;">'+_agHrCell(ix[k],'7mm','7pt')+'</th>';}).join('');
+    var hr=sub.map(function(c,k){return '<th style="'+b+cwf(c)+'padding:0;">'+_agHrCell(ix[k],'6mm','6pt')+'</th>';}).join('');
     var rows=bstus.map(function(s,ri){
       var t=_agTotals(s.id);
-      return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
+      return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:1mm;white-space:nowrap;overflow:hidden;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
        +sub.map(function(c){
-         if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';return '<td colspan="'+bd.n+'" rowspan="'+bstus.length+'" style="'+b+'background:#E5E7EB;text-align:center;vertical-align:middle;font-size:10pt;font-weight:700;line-height:1.25;padding:1mm;">'+escapeHtml(bd.name)+'</td>';}
+         if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';return '<td colspan="'+bd.n+'" rowspan="'+bstus.length+'" style="'+b+'background:#E5E7EB;text-align:center;vertical-align:middle;font-size:8.5pt;font-weight:700;line-height:1.2;padding:0.5mm;">'+escapeHtml(bd.name)+'</td>';}
          var m=_agMark(s.id,c.id);return '<td style="'+td+(m==='p'?'':'color:#DC2626;font-weight:700;')+'">'+_AG_SYM[m]+'</td>';}).join('')
        +(isLastCol?['p','l','s','k','x'].map(function(k){return '<td style="'+td+'">'+t[k]+'</td>';}).join(''):'')+'</tr>';
     }).join('');
     return '<div'+(isLast?'':' style="page-break-after:always;"')+'>'
      +'<h3>แบบบันทึกเวลาเรียน '+escapeHtml(I.school)+' &nbsp; ภาคเรียนที่ '+I.term+' / '+I.year+'</h3>'
      +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+' &nbsp; รหัสวิชา '+escapeHtml(I.sub.code||'')+(nPg>1?' &nbsp; (หน้า '+(pi+1)+'/'+nPg+')':'')+'</div>'
-     +'<table style="width:'+(nPg>1?'auto':'100%')+';"><thead>'
-     +'<tr><th rowspan="4" style="'+b+'width:9mm;">เลขที่</th><th rowspan="4" style="'+b+'width:17mm;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+b+'width:50mm;">ชื่อ - สกุล</th><th style="'+b+'text-align:right;padding-right:1mm;width:15mm;">เดือน</th>'+mo+(isLastCol?'<th colspan="5" rowspan="3" style="'+b+'">รวม</th>':'')+'</tr>'
-     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">สัปดาห์ที่</th>'+wk+'</tr>'
-     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">วันที่</th>'+dy+'</tr>'
-     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">ชั่วโมงที่</th>'+hr+(isLastCol?['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:7mm;">'+x+'</th>';}).join(''):'')+'</tr>'
+     +'<table style="width:'+(nPg>1?'auto':'99.4%')+';"><thead>'
+     +'<tr><th rowspan="4" style="'+b+'width:7mm;">เลขที่</th><th rowspan="4" style="'+b+'width:14mm;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+b+'width:38mm;">ชื่อ - สกุล</th><th style="'+b+'text-align:right;padding-right:0.8mm;width:11mm;">เดือน</th>'+mo+(isLastCol?'<th colspan="5" rowspan="3" style="'+b+'">รวม</th>':'')+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">สัปดาห์ที่</th>'+wk+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">วันที่</th>'+dy+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">ชั่วโมงที่</th>'+hr+(isLastCol?['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:4.8mm;">'+x+'</th>';}).join(''):'')+'</tr>'
      +'</thead><tbody>'+rows+'</tbody></table>'
-     +(isLast?'<div style="margin-top:'+(sigGet()?'14':'6')+'mm;font-size:12pt;text-align:right;">'+_sigSignHTML()+'</div>':'')
+     +(isLast?'<div style="margin-top:'+(sigGet()?'14':'6')+'mm;font-size:11pt;text-align:right;">'+_sigSignHTML()+'</div>':'')
      +'</div>';
   }).join('');
-  var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 portrait;margin:7mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;white-space:nowrap;}</style></head><body>'
+  var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 portrait;margin:7mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0 0 2px;font-size:12pt;}.s{text-align:center;font-size:11pt;margin:0 0 5px;}table{border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:8pt;font-weight:700;padding:0;line-height:1.15;white-space:nowrap;}</style></head><body>'
    +pages+'</body></html>';
   var w=window.open('','_blank','width=1100,height=800');if(!w){toast('กรุณาอนุญาต Popup เพื่อพิมพ์','warn');return;}
   w.document.write(html);w.document.close();_winPrintWithFont(w,500);
