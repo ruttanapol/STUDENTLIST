@@ -2621,7 +2621,6 @@ function showAP(id,btn){
   if(id==='attend') {
     if(!checkFeatureGate('attendance','เช็คชื่อ')) return;
   }
-  if(id==='attend'&&!isPremium()&&!isBypassAccount()){showUpgradeModal('🔒 เช็คชื่อเฉพาะแพลน Premium');return;}
   // sync sidebar nav items
   ['scan','dash','media','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
@@ -7084,6 +7083,10 @@ async function openAttGrid(){
     .slice().sort(function(a,b){return String(a).localeCompare(String(b),'th',{numeric:true});});
   if(!_ag.room||rooms.indexOf(_ag.room)<0)_ag.room=rooms[0]||'';
   await _agLoadSubjects();
+  if(!isPremium()&&_ag.subjects.__freeRoom){
+    if(rooms.indexOf(_ag.subjects.__freeRoom)>=0)_ag.room=_ag.subjects.__freeRoom;
+    else{delete _ag.subjects.__freeRoom;_agSaveSubjects();}
+  }
   _agPickSubject();
   await _agLoadData();
   _agRender();
@@ -7118,6 +7121,7 @@ async function _agLoadData(){
   _ag.loading=false;
 }
 function _agScheduleSave(){
+  if(!isPremium()&&_ag.room&&!_ag.subjects.__freeRoom){_ag.subjects.__freeRoom=_ag.room;_agSaveSubjects();}
   var st=document.getElementById('ag-status');if(st){st.textContent='● กำลังบันทึก...';st.style.color='#D97706';}
   if(_ag.saveTm)clearTimeout(_ag.saveTm);
   var snap={room:_ag.room,sid:_ag.sid,term:DB.currentTerm||1,data:_ag.data};
@@ -7130,7 +7134,10 @@ function _agScheduleSave(){
   },500);
 }
 function _agFlushSave(){return new Promise(function(res){if(!_ag.saveTm){res();return;}var t=setInterval(function(){var s=document.getElementById('ag-status');if(!s||s.textContent.indexOf('กำลัง')<0){clearInterval(t);res();}},150);});}
-async function _agChangeRoom(r){await _agFlushSave();_ag.room=r;_agPickSubject();await _agLoadData();_agRender();}
+async function _agChangeRoom(r){
+  var fr=_ag.subjects&&_ag.subjects.__freeRoom;
+  if(!isPremium()&&fr&&r!==fr){showUpgradeModal('แพลน Free เช็คชื่อได้ 1 ห้อง (ห้อง '+fr+') 🔒 อัปเกรดเป็น Premium เพื่อเช็คชื่อได้ทุกห้อง');_agRender();return;}
+  await _agFlushSave();_ag.room=r;_agPickSubject();await _agLoadData();_agRender();}
 async function _agChangeSubject(id){await _agFlushSave();_ag.sid=id;await _agLoadData();_agRender();}
 function _agCycle(sid,cid){
   var cur=_agMark(sid,cid),nx=_AG_ORDER[(_AG_ORDER.indexOf(cur)+1)%_AG_ORDER.length];
@@ -7156,7 +7163,7 @@ function _agRender(){
   var btn='height:38px;padding:0 12px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;white-space:nowrap;';
   var h='<div style="background:#fff;border-bottom:1.5px solid #E2E8F0;padding:8px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
    +'<button onclick="closeAttGrid()" style="'+btn+'">✕ ปิด</button>'
-   +'<select onchange="_agChangeRoom(this.value)" style="'+sel+'">'+rooms.map(function(r){return '<option value="'+escapeHtml(r)+'"'+(r===_ag.room?' selected':'')+'>'+escapeHtml(r)+'</option>';}).join('')+'</select>'
+   +'<select onchange="_agChangeRoom(this.value)" style="'+sel+'">'+rooms.map(function(r){return '<option value="'+escapeHtml(r)+'"'+(r===_ag.room?' selected':'')+'>'+escapeHtml(r)+((!isPremium()&&_ag.subjects.__freeRoom&&r!==_ag.subjects.__freeRoom)?' 🔒':'')+'</option>';}).join('')+'</select>'
    +(list.length?'<select onchange="_agChangeSubject(this.value)" style="'+sel+'max-width:230px;">'+list.map(function(x){return '<option value="'+x.id+'"'+(x.id===_ag.sid?' selected':'')+'>'+escapeHtml(x.name)+(x.code?' ('+escapeHtml(x.code)+')':'')+'</option>';}).join('')+'</select>':'')
    +'<button onclick="_agOpenSubjectModal()" style="'+btn+'">＋ วิชา</button>'
    +(_ag.sid?'<button onclick="_agOpenColModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;">＋ เพิ่มชั่วโมงเรียน</button>':'')
@@ -7421,6 +7428,7 @@ function _agHeadInfo(){
   return {school:school,sub:sub,term:term,year:yr+543};
 }
 function _agExportPDF(){
+  if(!isPremium()){showUpgradeModal('Export เช็คชื่อ เฉพาะแพลน Premium 🔒');return;}
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),bands=_agBands();
   var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:7mm;min-width:7mm;max-width:7mm;';
@@ -7453,6 +7461,7 @@ function _agExportPDF(){
   w.document.write(html);w.document.close();_winPrintWithFont(w,500);
 }
 function _agExportExcel(){
+  if(!isPremium()){showUpgradeModal('Export เช็คชื่อ เฉพาะแพลน Premium 🔒');return;}
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   if(typeof XLSX==='undefined'){toast('ไม่พบไลบรารี Excel','err');return;}
   var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),nc=cols.length,bands=_agBands();
