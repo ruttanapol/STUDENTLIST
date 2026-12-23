@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.57';
+var APP_VER='8.58';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.57">
+<link rel="stylesheet" href="style.css?v=8.58">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -1687,7 +1687,10 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <div id="ap-inbox" class="page">
     <div class="card" style="padding:14px 16px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div style="font-size:17px;font-weight:800;">📨 กล่องข้อความ</div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button onclick="showAP('dash',document.getElementById('bnav-dash'))" aria-label="กลับเมนู" style="padding:6px 10px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;color:#334155;font-weight:800;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;white-space:nowrap;">‹ เมนู</button>
+          <div style="font-size:17px;font-weight:800;white-space:nowrap;">📨 กล่องข้อความ</div>
+        </div>
         <button onclick="tmCompose()" style="padding:8px 14px;border-radius:10px;border:none;background:#0D9488;color:#fff;font-weight:800;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">✏️ เขียน</button>
       </div>
       <div id="inbox-tabs" style="display:flex;gap:6px;margin-top:10px;"></div>
@@ -1786,7 +1789,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         <rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/>
         <rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>
       </svg>
-      <div class="bnav-label">ตรวจสอบ</div>
+      <div class="bnav-label">เมนู</div>
       <div class="bnav-dot"></div>
     </button>
     <button class="bnav-btn" onclick="showAP('manage',this)">
@@ -1794,7 +1797,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         <circle cx="12" cy="12" r="3"/>
         <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/>
       </svg>
-      <div class="bnav-label">จัดการ</div>
+      <div class="bnav-label">จัดการข้อมูล</div>
       <div class="bnav-dot"></div>
     </button>
     <button class="bnav-btn" onclick="showAP('attend',this)" id="bnav-attend">
@@ -2437,7 +2440,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.57"></script>
+<script src="app.js?v=8.58"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
