@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.54';
+var APP_VER='8.55';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.54">
+<link rel="stylesheet" href="style.css?v=8.55">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -1687,11 +1687,15 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <!-- ===== CALENDAR PAGE ===== -->
   <div id="ap-inbox" class="page">
     <div class="card" style="padding:14px 16px;margin-bottom:12px;">
-      <div style="font-size:17px;font-weight:800;">📨 ข้อความจากนักเรียน</div>
+      <div style="font-size:17px;font-weight:800;">📨 กล่องข้อความ</div>
+      <div id="inbox-tabs" style="display:flex;gap:6px;margin-top:10px;"></div>
+      <div id="inbox-stu-head">
       <div style="font-size:12px;color:var(--text2);margin-top:2px;">นักเรียนกดปุ่ม "แจ้งครู" ที่หน้าของตัวเอง เช่น ส่งงานแล้วคะแนนไม่ขึ้น ตอบกลับตรงนี้ นักเรียนจะเห็นคำตอบที่หน้าของเขา</div>
       <div style="display:flex;gap:6px;margin-top:10px;" id="inbox-filter"></div>
+      </div>
     </div>
-    <div id="inbox-list"></div>
+<div id="inbox-list"></div>
+    <div id="inbox-tch" style="display:none;"></div>
   </div>
 
   <div id="ap-online" class="page">
@@ -2051,6 +2055,11 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
     <label class="lbl" style="margin-top:10px;">ชื่อที่แสดง (อัปเดตอัตโนมัติ)</label>
     <input type="text" id="profile-display-name" placeholder="ครูสมชาย ใจดี" readonly
       style="background:var(--bg);color:var(--text2);">
+    <label class="lbl" style="margin-top:10px;">โรงเรียน <span style="font-weight:400;color:var(--text3);">(ไม่บังคับ) ครูที่ใส่ชื่อโรงเรียนเดียวกันจะส่งข้อความหากันได้</span></label>
+    <input type="text" id="profile-school" list="profile-school-list" maxlength="80" placeholder="เช่น บ้านฉางกาญจนกุลวิทยา" autocomplete="off">
+    <datalist id="profile-school-list"></datalist>
+    <label class="lbl" style="margin-top:10px;">กลุ่มสาระ</label>
+    <select id="profile-subject-group"><option value="">— ไม่ระบุ —</option></select>
     <label class="lbl" style="margin-top:10px;">แท็กวิชาที่สอน (ไม่บังคับ) <span style="font-weight:400;color:var(--text3);">เลือกได้หลายอัน ช่วยให้นักเรียนหาชื่อครูง่ายขึ้น</span></label>
     <div id="profile-tags" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
     <label class="lbl" style="margin-top:10px;">อีเมล (เปลี่ยนไม่ได้)</label>
@@ -2427,7 +2436,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.54"></script>
+<script src="app.js?v=8.55"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
