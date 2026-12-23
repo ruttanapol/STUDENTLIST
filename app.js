@@ -465,7 +465,6 @@ function themeOptChange(){
 function _sgsResetCfg() {
   // รีเซ็ต _sgsCfg กลับเป็น default (เพื่อไม่ให้ข้อมูลเทอมเก่าค้างในฟอร์ม)
   _sgsCfg.sections.forEach(function(s){s.hws=[];s.max=s.id==='mid'||s.id==='final'?30:20;s.minScore=0;});
-  _sgsCfg.school=false;
 }
 
 function setStudentTerm(t) {
@@ -7731,7 +7730,6 @@ function openStatusList(statusKey){
 /* ===== SGS: ลงระบบ SGS ===== */
 var _sgsRoom='';
 var _sgsCfg={
-  school:false,
   sections:[
     {id:'pre',  name:'ก่อนกลางภาค', max:20, hws:[], minScore:0},
     {id:'mid',  name:'กลางภาค',      max:30, hws:[], minScore:0},
@@ -7839,10 +7837,8 @@ function _sgsRenderTable(){
   }
 
   // ปุ่ม action
-  if(_sgsAttRoom!==_sgsRoom){_sgsAtt={};_sgsAttSid='';_sgsAttList=null;_sgsAttRoom=_sgsRoom;_sgsRaised={};}
-  var SCH=!!_sgsCfg.school;
   var html='<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">'
-    +(SCH?'<button onclick="_sgsSchoolAll()" style="padding:9px 16px;background:#D97706;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">✨ จัดสรรคะแนน</button>':'<button onclick="_sgsAutoAll()" style="padding:9px 16px;background:#2563EB;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">✨ เกลี่ยทุกคนอัตโนมัติ</button>')
+    +'<button onclick="_sgsAutoAll()" style="padding:9px 16px;background:#2563EB;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">✨ เกลี่ยทุกคนอัตโนมัติ</button>'
     +'<button onclick="_sgsCopyTable()" style="padding:9px 16px;background:#059669;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">📋 คัดลอกตาราง</button>'
     +'<button onclick="_sgsPrint()" style="padding:9px 16px;background:#7C3AED;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">🖨️ พิมพ์</button>'
     +'<button onclick="openSGS()" style="padding:9px 16px;background:#F1F5F9;color:#475569;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">⚙️ แก้ตั้งค่า</button>'
@@ -7863,15 +7859,14 @@ function _sgsRenderTable(){
   html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;background:#F0FDF4;">รวม SGS</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;background:#DCFCE7;color:#16A34A;white-space:nowrap;">อ่าน-คิด<br>วิเคราะห์<br><span style=\"font-size:9px;font-weight:400;\">/3</span></th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;">สถานะ</th>'
-    +(SCH?'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;background:#FEF3C7;color:#92400E;">ผล</th>':'')
-    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+(SCH?'จัดสรร':'เกลี่ย')+'</th>'
+    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">เกลี่ย</th>'
     +'</tr>'
     +'<tr style="background:#FFF7ED;">'
     +'<td colspan="3" style="padding:6px 10px;font-size:12px;font-weight:700;color:#B45309;text-align:right;">คะแนนขั้นต่ำ:</td>';
   _sgsCfg.sections.forEach(function(sec){
     html+='<td style="padding:3px;text-align:center;"><input type="number" class="sgs-min-inp" data-sec="'+sec.id+'" min="0" max="'+sec.max+'" value="'+(sec.minScore||'')+'" placeholder="0" style="width:58px;height:28px;border:1.5px solid #FCD34D;border-radius:7px;text-align:center;font-size:12px;font-weight:700;font-family:Sarabun,sans-serif;background:#FFFBEB;outline:none;"></td>';
   });
-  html+='<td colspan="'+(SCH?4:3)+'" style="padding:6px;font-size:10px;color:#B45309;text-align:center;">'+(SCH?'ยกขึ้นเท่านี้ (ไม่ลดช่องอื่น)':'เกลี่ยจะไม่ลดต่ำกว่านี้')+'</td>'
+  html+='<td colspan="3" style="padding:6px;font-size:10px;color:#B45309;text-align:center;">เกลี่ยจะไม่ลดต่ำกว่านี้</td>'
     +'</tr>'
     +'</thead><tbody>';
   stus.forEach(function(s,i){
@@ -7879,7 +7874,7 @@ function _sgsRenderTable(){
     if(!_sgsScores[s.id]) _sgsScores[s.id]={};
     var sgsTotal=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[s.id][sec.id])||0);},0);
     sgsTotal=Math.round(sgsTotal*100)/100;
-    var ok=_sgsOk(sgsTotal,actual);
+    var ok=Math.abs(sgsTotal-actual)<0.01;
     var isInactive=s.status&&s.status!=='active';
     var rowBg=isInactive?'#F8FAFC':i%2===0?'#fff':'#FAFBFF';
 
@@ -7892,7 +7887,7 @@ function _sgsRenderTable(){
       var val=_sgsScores[s.id][sec.id]!=null?_sgsScores[s.id][sec.id]:'';
       html+='<td style="padding:2px;border-bottom:1px solid #F1F5F9;text-align:center;">'
         +'<input type="number" class="sgs-inp" data-sid="'+s.id+'" data-sec="'+sec.id+'" data-max="'+sec.max+'" min="0" max="'+sec.max+'" step="1" value="'+val+'" placeholder="-"'
-        +' style="width:70px;height:36px;border:1.5px solid '+(SCH&&_sgsRaised[s.id]&&_sgsRaised[s.id][sec.id]?'#F59E0B':'#E2E8F0')+';border-radius:8px;text-align:center;font-size:13px;font-weight:700;font-family:Sarabun,sans-serif;outline:none;background:'+(SCH&&_sgsRaised[s.id]&&_sgsRaised[s.id][sec.id]?'#FEF3C7':'#F8FAFC')+';">'
+        +' style="width:70px;height:36px;border:1.5px solid #E2E8F0;border-radius:8px;text-align:center;font-size:13px;font-weight:700;font-family:Sarabun,sans-serif;outline:none;background:#F8FAFC;">'
         +'</td>';
     });
 
@@ -7900,16 +7895,13 @@ function _sgsRenderTable(){
     html+='<td id="sgstot_'+s.id+'" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:800;font-size:14px;color:'+totColor+';background:#F0FDF4;">'+( sgsTotal||'-')+'</td>'
       +'<td id="sgsrta_'+s.id+'" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:800;font-size:16px;background:#DCFCE7;color:'+rtaColor(calcRTA(actual))+';">'+calcRTA(actual)+'</td>'
       +'<td id="sgsok_'+s.id+'"" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-size:16px;">'+(ok&&sgsTotal>0?'✅':'⚠️')+'</td>'
-      +(SCH?'<td id="sgsres_'+s.id+'" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;">'+_sgsResHtml(s.id)+'</td>':'')
       +'<td style="padding:4px;border-bottom:1px solid #F1F5F9;text-align:center;">'
-      +'<button onclick="'+(SCH?'_sgsSchoolOne':'_sgsAutoSingle')+'(\''+s.id+'\')" style="padding:4px 8px;background:#EFF6FF;color:#2563EB;border:1.5px solid #BFDBFE;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">'+(SCH?'จัดสรร':'เกลี่ย')+'</button>'
+      +'<button onclick="_sgsAutoSingle(\''+s.id+'\')" style="padding:4px 8px;background:#EFF6FF;color:#2563EB;border:1.5px solid #BFDBFE;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">เกลี่ย</button>'
       +'</td></tr>';
   });
 
   html+='</tbody></table></div>';
-  html+='<div id="sgs-sum"></div>';
   el.innerHTML=html;
-  if(SCH){_sgsSumRender();_sgsAttInit();}
 
   // attach input events
   document.querySelectorAll('.sgs-inp').forEach(function(inp){
@@ -7919,11 +7911,10 @@ function _sgsRenderTable(){
       if(v!==null&&v>max){v=max;this.value=max;}
       if(!_sgsScores[sid])_sgsScores[sid]={};
       _sgsScores[sid][sec]=v;
-      if(_sgsRaised[sid])delete _sgsRaised[sid][sec];
       _sgsUpdateRow(sid);
     };
     inp.onfocus=function(){this.style.borderColor='#2563EB';this.style.background='#EFF6FF';};
-    inp.onblur=function(){_sgsStyleInp(this);};
+    inp.onblur=function(){this.style.borderColor='#E2E8F0';this.style.background='#F8FAFC';};
     inp.onkeydown=function(e){
       if(e.key==='Enter'||e.key==='Tab'){
         e.preventDefault();
@@ -7946,13 +7937,12 @@ function _sgsUpdateRow(sid){
   var actual=Math.round(_sgsCalcActual(sid));
   var sgsTotal=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[sid]&&_sgsScores[sid][sec.id])||0);},0);
   sgsTotal=Math.round(sgsTotal*100)/100;
-  var ok=_sgsOk(sgsTotal,actual);
+  var ok=Math.abs(sgsTotal-actual)<0.01;
   var totEl=document.getElementById('sgstot_'+sid);
   var okEl=document.getElementById('sgsok_'+sid);
   if(totEl){totEl.textContent=sgsTotal||'-';totEl.style.color=ok?'#16A34A':'#DC2626';}
   if(okEl)okEl.textContent=ok&&sgsTotal>0?'✅':'⚠️';
   var rtaEl=document.getElementById("sgsrta_"+sid);if(rtaEl){rtaEl.textContent=calcRTA(actual);rtaEl.style.color=rtaColor(calcRTA(actual));}
-  if(_sgsCfg.school){var rEl=document.getElementById('sgsres_'+sid);if(rEl)rEl.innerHTML=_sgsResHtml(sid);_sgsStyleRow(sid);if(!_sgsBulk)_sgsSumRender();}
 }
 
 function _sgsAutoSingle(sid){
@@ -7970,160 +7960,17 @@ function _sgsAutoAll(){
   stus.forEach(function(s){_sgsAutoSingle(s.id);});
 }
 
-/* ===== SGS แบบโรงเรียน (ปพ.5): จัดสรรคะแนน + ผลการเรียน + สรุปห้อง + เวลาเรียน ===== */
-var _sgsRaised={},_sgsAtt={},_sgsAttSid='',_sgsAttList=null,_sgsAttRoom='',_sgsAttInfo='',_sgsAttLoading=false,_sgsBulk=false;
-function _sgsOk(total,actual){return _sgsCfg.school?(total>=actual-0.01):Math.abs(total-actual)<0.01;}
-function _sgsGrade(t){return t>=80?4:t>=75?3.5:t>=70?3:t>=65?2.5:t>=60?2:t>=55?1.5:t>=50?1:0;}
-function _sgsSubOf(sid,h){return DB.submissions[subKey(sid,h.num,h.room,h.term||1)]||DB.submissions[subKey(sid,h.num,'',h.term||1)];}
-function _sgsSecAny(sid,hws){return hws.some(function(h){return !!_sgsSubOf(sid,h);});}
-function _sgsResult(sid){
-  var pct=_sgsAtt[sid];
-  if(pct!=null&&pct<80)return {t:'มส',c:'#B91C1C',bg:'#FEE2E2'};
-  var sc=_sgsScores[sid]||{};
-  if(sc.final===null||sc.final===undefined||sc.final==='')return {t:'ร',c:'#B45309',bg:'#FEF3C7'};
-  var tot=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(sc[sec.id])||0);},0);
-  var g=_sgsGrade(tot);
-  return g===0?{t:'0',c:'#B91C1C',bg:'#FEE2E2'}:{t:String(g),c:'#15803D',bg:'#DCFCE7'};
-}
-function _sgsResHtml(sid){
-  var r=_sgsResult(sid);
-  return '<span style="display:inline-block;min-width:30px;padding:2px 8px;border-radius:8px;font-weight:800;font-size:14px;background:'+r.bg+';color:'+r.c+';">'+r.t+'</span>';
-}
-function _sgsStyleInp(inp){
-  var sid=inp.dataset.sid,sec=inp.dataset.sec;
-  var rz=_sgsCfg.school&&_sgsRaised[sid]&&_sgsRaised[sid][sec];
-  inp.style.borderColor=rz?'#F59E0B':'#E2E8F0';inp.style.background=rz?'#FEF3C7':'#F8FAFC';
-}
-function _sgsStyleRow(sid){
-  document.querySelectorAll('.sgs-inp[data-sid="'+sid+'"]').forEach(function(i){if(i!==document.activeElement)_sgsStyleInp(i);});
-}
-function _sgsActiveStus(){return DB.students.filter(function(s){return s.room===_sgsRoom&&(!s.status||s.status==='active');});}
-function _sgsSchoolOne(sid){
-  var hws=termHWs().filter(function(h){return !h.room||h.room===_sgsRoom;});
-  var secs=_sgsCfg.sections,raw={},tot=0,finalMiss=false;
-  secs.forEach(function(sec){
-    var secHWs=hws.filter(function(h){return sec.hws.indexOf(h.num)>=0;});
-    var sc=0;
-    secHWs.forEach(function(h){var sub=_sgsSubOf(sid,h);if(sub)sc+=(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));});
-    raw[sec.id]=Math.round(sc);tot+=raw[sec.id];
-    if(sec.id==='final'&&!_sgsSecAny(sid,secHWs))finalMiss=true;
-  });
-  var att=_sgsAtt[sid],ms=att!=null&&att<80;
-  var can=!ms&&!finalMiss&&tot>=50;
-  _sgsScores[sid]={};_sgsRaised[sid]={};
-  secs.forEach(function(sec){
-    var v=raw[sec.id];
-    if(sec.id==='final'){if(finalMiss)v=null;}
-    else if(can){var mn=sec.minScore||0;if(mn>0&&v<mn){v=mn;_sgsRaised[sid][sec.id]=true;}}
-    _sgsScores[sid][sec.id]=v;
-    var inp=document.querySelector('.sgs-inp[data-sid="'+sid+'"][data-sec="'+sec.id+'"]');
-    if(inp){inp.value=v==null?'':v;_sgsStyleInp(inp);}
-  });
-  _sgsUpdateRow(sid);
-}
-function _sgsSchoolAll(){
-  _sgsBulk=true;
-  try{_sgsActiveStus().forEach(function(s){_sgsSchoolOne(s.id);});}finally{_sgsBulk=false;}
-  _sgsSumRender();
-  if(typeof toast==='function')toast('จัดสรรคะแนนทุกคนแล้ว ✅');
-}
-function _sgsRefreshAll(){
-  _sgsBulk=true;
-  try{_sgsActiveStus().forEach(function(s){_sgsUpdateRow(s.id);});}finally{_sgsBulk=false;}
-  _sgsSumRender();
-}
-function _sgsSumRender(){
-  var el=document.getElementById('sgs-sum');if(!el||!_sgsCfg.school)return;
-  var stus=_sgsActiveStus(),n=stus.length,g0=0,rr=0,ms=0,msNames=[];
-  stus.forEach(function(s){
-    var r=_sgsResult(s.id).t;
-    if(r==='0')g0++;else if(r==='ร')rr++;else if(r==='มส'){ms++;msNames.push(s.name+' ('+Math.round(_sgsAtt[s.id])+'%)');}
-  });
-  var p0=n?g0/n*100:0,p0t=(Math.round(p0*10)/10);
-  var card=function(label,val,sub){return '<div style="background:#F8FAFC;border-radius:10px;padding:8px 10px;"><div style="font-size:12px;color:#64748B;">'+label+'</div><div style="font-size:19px;font-weight:800;color:#0F172A;">'+val+(sub?' <span style="font-size:12px;font-weight:700;color:'+(p0>2?'#DC2626':'#64748B')+';">'+sub+'</span>':'')+'</div></div>';};
-  var h='<div style="margin-top:14px;background:#fff;border:1.5px solid #E2E8F0;border-radius:14px;padding:12px;">'
-    +'<div style="font-size:14px;font-weight:800;color:#0F172A;margin-bottom:8px;">สรุปห้อง '+escapeHtml(_sgsRoom)+' ('+n+' คน)</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;">'
-    +card('ได้ 0',g0+' คน',p0t+'%')+card('ร / มส',rr+' / '+ms+' คน','')+'</div>';
-  if(p0>2)h+='<div style="background:#FEE2E2;color:#B91C1C;border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:8px;line-height:1.5;">⚠️ ผล 0 เกิน 2% ของนักเรียนทั้งห้อง ต้องทำบันทึกข้อความพร้อมหลักฐานการแก้ไขถึง ผอ. (ปีการศึกษา 2569 ส่งภายใน 15 มี.ค. 2570)</div>';
-  // เวลาเรียน
-  h+='<div style="border-top:1px solid #F1F5F9;padding-top:8px;margin-top:4px;"><div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:6px;">เวลาเรียน (จากตารางเช็คชื่อ)</div>'
-    +'<select id="sgs-att-sel" onchange="_sgsAttPick(this.value)" style="width:100%;padding:8px 10px;border:1.5px solid #E2E8F0;border-radius:10px;font-size:13px;font-family:Sarabun,sans-serif;background:#fff;">'
-    +'<option value="">— เลือกวิชาเพื่อตรวจ มส —</option>'
-    +(_sgsAttList||[]).map(function(x){return '<option value="'+x.id+'"'+(x.id===_sgsAttSid?' selected':'')+'>'+escapeHtml(x.name)+'</option>';}).join('')+'</select>';
-  if(_sgsAttInfo)h+='<div style="font-size:12px;color:#64748B;margin-top:4px;">'+escapeHtml(_sgsAttInfo)+'</div>';
-  if(msNames.length)h+='<div style="font-size:12px;color:#B91C1C;margin-top:4px;line-height:1.6;">เวลาเรียนต่ำกว่า 80% (มส): '+msNames.map(escapeHtml).join(' · ')+'</div>';
-  h+='</div>';
-  // ยังไม่ถึงเป้า 70%
-  var used={};_sgsCfg.sections.forEach(function(sec){sec.hws.forEach(function(x){used[x]=1;});});
-  var hws=termHWs().filter(function(x){return (!x.room||x.room===_sgsRoom)&&used[x.num];});
-  var rows=[];
-  stus.forEach(function(s){
-    var bad=[];
-    hws.forEach(function(x){
-      var mx=x.maxScore||100,tg=(x.passScore!==null&&x.passScore!==undefined)?x.passScore:Math.ceil(mx*0.7);
-      var sub=_sgsSubOf(s.id,x);
-      if(!sub)bad.push('งาน '+x.num+' (ยังไม่ส่ง)');
-      else{var sc=(sub.score!==null&&sub.score!==undefined)?Number(sub.score):mx;if(sc<tg)bad.push('งาน '+x.num+' ('+sc+'/'+mx+')');}
-    });
-    if(bad.length)rows.push({n:s.name,b:bad});
-  });
-  h+='<details style="border-top:1px solid #F1F5F9;padding-top:8px;margin-top:8px;"><summary style="font-size:13px;font-weight:800;color:#0F172A;cursor:pointer;">ยังไม่ถึงเป้า 70% ('+rows.length+' คน)</summary>'
-    +'<div style="font-size:12px;color:#64748B;line-height:1.7;margin-top:6px;">'
-    +(rows.length?rows.slice(0,60).map(function(r){return '<div><b style="color:#0F172A;">'+escapeHtml(r.n)+'</b> · '+escapeHtml(r.b.join(', '))+'</div>';}).join(''):'ทุกคนถึงเป้าแล้ว')
-    +(rows.length>60?'<div>… และอีก '+(rows.length-60)+' คน</div>':'')+'</div></details></div>';
-  el.innerHTML=h;
-}
-async function _sgsAttInit(){
-  if(_sgsAttList||_sgsAttLoading)return;
-  _sgsAttLoading=true;var room=_sgsRoom,old=_ag.room,list=[];
-  try{await _agLoadSubjects();_ag.room=room;list=_agList().map(function(x){return {id:x.id,name:x.name+(x.code?' ('+x.code+')':'')};});}catch(e){}
-  _ag.room=old;_sgsAttLoading=false;
-  if(_sgsRoom===room){_sgsAttList=list;_sgsSumRender();}
-}
-async function _sgsAttPick(sid){
-  _sgsAttSid=sid||'';_sgsAtt={};_sgsAttInfo='';
-  if(sid){
-    var key=_agFull('agrid_t'+(DB.currentTerm||1)+'_'+_agRoomKey(_sgsRoom)+'_'+sid);
-    try{
-      var r=await SB.from('settings').select('value').eq('key',key).maybeSingle();
-      var v=r&&r.data&&r.data.value,cols=(v&&Array.isArray(v.cols))?v.cols:[],hours=0;
-      cols.forEach(function(c){hours+=_agN(c);});
-      if(!hours)_sgsAttInfo='ยังไม่มีคาบในตารางเช็คชื่อของวิชานี้';
-      else{
-        var marks=v.marks||{};
-        _sgsActiveStus().forEach(function(s){
-          var m=marks[s.id]||{},ab=0;
-          cols.forEach(function(c){if(m[c.id]==='x')ab+=_agN(c);});
-          _sgsAtt[s.id]=(hours-ab)/hours*100;
-        });
-        _sgsAttInfo='คำนวณจาก '+hours+' คาบ (นับเฉพาะ "ขาด" ไม่นับลาป่วย/ลากิจ) · ถ้ามีคนเป็น มส กดจัดสรรคะแนนอีกครั้ง';
-      }
-    }catch(e){_sgsAttInfo='โหลดไม่สำเร็จ: '+e.message;}
-  }
-  _sgsRefreshAll();
-}
-function _sgsPresetSchool(){
-  if(!confirm('ตั้งช่องห้อง '+_sgsRoom+' เป็น 30/20/30/20 และขั้นต่ำ 60% (18/12/18) ใช่ไหม?\nหลังจากนี้ต้องแตะเลือกงานให้รวมเต็มตามแต่ละช่อง แล้วกดบันทึก'))return;
-  var P={pre:[30,18],mid:[20,12],post:[30,18],final:[20,0]};
-  _sgsCfg.sections.forEach(function(s){if(P[s.id]){s.max=P[s.id][0];s.minScore=P[s.id][1];}});
-  _sgsCfg.school=true;_renderSGSConfig();
-  if(typeof toast==='function')toast('ตั้งค่าแบบโรงเรียนแล้ว แตะเลือกงานให้ครบ แล้วกดบันทึก');
-}
-function _sgsPresetOff(){_sgsCfg.school=false;_renderSGSConfig();if(typeof toast==='function')toast('ปิดโหมดโรงเรียนแล้ว กดบันทึกเพื่อใช้งาน');}
-
-
 function _sgsCopyTable(){
   var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
-  var header=['เลขที่','รหัส','ชื่อ-นามสกุล','คะแนนจริง'].concat(_sgsCfg.sections.map(function(s){return s.name+'('+s.max+')';})).concat(['รวมSGS','อ่าน-คิด-วิเคราะห์','สถานะ']).concat(_sgsCfg.school?['ผล']:[]);
+  var header=['เลขที่','รหัส','ชื่อ-นามสกุล','คะแนนจริง'].concat(_sgsCfg.sections.map(function(s){return s.name+'('+s.max+')';})).concat(['รวมSGS','อ่าน-คิด-วิเคราะห์','สถานะ']);
   var rows=[header.join('\t')];
   stus.forEach(function(s,i){
     var actual=_sgsCalcActual(s.id);
     var vals=_sgsCfg.sections.map(function(sec){return _sgsScores[s.id]&&_sgsScores[s.id][sec.id]!=null?_sgsScores[s.id][sec.id]:'-';});
     var tot=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[s.id]&&_sgsScores[s.id][sec.id])||0);},0);
     tot=Math.round(tot*100)/100;
-    var ok=_sgsOk(tot,actual);
-    rows.push([stuNo(s),s.id,s.name,actual].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).concat(_sgsCfg.school?[_sgsResult(s.id).t]:[]).join('\t'));
+    var ok=Math.abs(tot-actual)<0.01;
+    rows.push([stuNo(s),s.id,s.name,actual].concat(vals).concat([tot,calcRTA(actual),ok?'✓':'✗']).join('\t'));
   });
   if(navigator.clipboard){
     navigator.clipboard.writeText(rows.join('\n')).then(function(){if(typeof toast==='function')toast('คัดลอกตารางแล้ว ✅');});
@@ -8142,7 +7989,7 @@ function _sgsPrint(){
       return '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:700;">'+v+'</td>';
     }).join('');
     var sgsTotal=_sgsCfg.sections.reduce(function(sum,sec){return sum+(Number(_sgsScores[s.id]&&_sgsScores[s.id][sec.id])||0);},0);
-    var ok=_sgsOk(sgsTotal,actual);
+    var ok=Math.abs(sgsTotal-actual)<0.01;
     var isInactive=s.status&&s.status!=='active';
     var stLabel={'withdrawn':'(ลาออก)','transferred':'(ย้ายออก)','leave':'(ลาพัก)'};
     return '<tr style="'+(i%2===0?'background:#fff':'background:#F8FAFF')+(isInactive?';opacity:.6':'')+'">'+
@@ -8154,7 +8001,6 @@ function _sgsPrint(){
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:800;font-size:14px;color:'+(ok?'#16A34A':'#DC2626')+';">'+sgsTotal+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:800;font-size:15px;color:'+rtaColor(calcRTA(actual))+';">'+calcRTA(actual)+'</td>'+
       '<td style="padding:6px;border:1px solid #ccc;text-align:center;">'+(ok&&sgsTotal>0?'✓':'✗')+'</td>'+
-      (_sgsCfg.school?'<td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:800;font-size:14px;">'+_sgsResult(s.id).t+'</td>':'')+
       '</tr>';
   }).join('');
 
@@ -8179,7 +8025,6 @@ function _sgsPrint(){
     secHeaders+
     '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;background:#F0FDF4;color:#16A34A;">รวม SGS</th>'+
     '<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;color:#16A34A;">อ่าน-คิด-วิเคราะห์<br>/3</th>'+'<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;width:40px;">✓</th>'+
-    (_sgsCfg.school?'<th style="padding:8px 6px;border:1px solid #ccc;text-align:center;width:40px;">ผล</th>':'')+
     '</tr></thead><tbody>'+rows+'</tbody></table>'+
     '<div style="margin-top:16px;display:flex;gap:20px;font-size:11px;color:#64748B;">'+
     '<span>✓ = คะแนน SGS รวมตรงกับคะแนนจริง</span>'+
@@ -8524,7 +8369,7 @@ function _sgsPreFillFromHW(){
         if(sub) return sum+(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
         return sum;
       },0);
-      _sgsScores[s.id][sec.id]=(_sgsCfg.school&&sec.id==='final'&&!_sgsSecAny(s.id,secHWs))?null:Math.round(score);
+      _sgsScores[s.id][sec.id]=Math.round(score);
     });
   });
 }
@@ -8557,14 +8402,6 @@ function _renderSGSConfig(){
     +'<div style="font-size:13px;font-weight:700;color:#475569;margin-bottom:8px;">เลือกห้องเรียน</div>'
     +'<select id="sgscfg-room" style="width:100%;padding:9px 12px;border:1.5px solid #E2E8F0;border-radius:10px;font-size:14px;font-family:Sarabun,sans-serif;background:#fff;">'+roomOpts+'</select>'
     +'</div>';
-
-  html+='<div style="background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:14px;padding:12px 14px;margin-bottom:12px;">'
-    +'<div style="font-size:13px;font-weight:800;color:#92400E;margin-bottom:4px;">แบบโรงเรียน (ปพ.5 / SGS)</div>'
-    +'<div style="font-size:12px;color:#92400E;margin-bottom:8px;line-height:1.5;">'+(_sgsCfg.school?'เปิดอยู่: ช่องละ 30/20/30/20 ยกขั้นต่ำ 60% ไม่ลดช่องอื่น และแสดงผลการเรียน (0-4, ร, มส)':'ตั้งช่อง 30/20/30/20 + ขั้นต่ำ 60% แล้วแตะงานให้ครบเต็มแต่ละช่อง จากนั้นกดบันทึก')+'</div>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;">'
-    +'<button onclick="_sgsPresetSchool()" style="padding:9px 14px;background:#D97706;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">✨ จัดสรรคะแนน แบบโรงเรียน</button>'
-    +(_sgsCfg.school?'<button onclick="_sgsPresetOff()" style="padding:9px 14px;background:#fff;color:#92400E;border:1.5px solid #FCD34D;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">ปิดโหมดโรงเรียน</button>':'')
-    +'</div></div>';
 
   // sections
   html+='<div class="sgscfg-grid" style="display:grid;gap:10px;margin-bottom:14px;">';
@@ -8644,7 +8481,7 @@ async function _sgsSaveCfg(){
   if(!CURRENT_TEACHER)return;
   var room=_sgsRoom;
   var key='sgs_cfg_'+room+'_'+CURRENT_TEACHER.id+'_t'+(DB.currentTerm||1);
-  var val={school:!!_sgsCfg.school,sections:_sgsCfg.sections.map(function(s){return {id:s.id,name:s.name,max:s.max,hws:s.hws.slice(),minScore:s.minScore||0};})};
+  var val={sections:_sgsCfg.sections.map(function(s){return {id:s.id,name:s.name,max:s.max,hws:s.hws.slice(),minScore:s.minScore||0};})};
   try{
     var btn=document.getElementById('sgscfg-save-btn');
     if(btn){btn.textContent='⏳ กำลังบันทึก...';btn.disabled=true;}
@@ -8680,7 +8517,6 @@ async function _sgsLoadCfg(room){
 }
 
 function _applySGSCfg(cfg){
-  _sgsCfg.school=!!cfg.school;
   _sgsCfg.sections.forEach(function(sec){
     var saved=cfg.sections.find(function(s){return s.id===sec.id;});
     if(saved){sec.max=saved.max;sec.hws=saved.hws.slice();sec.minScore=saved.minScore||0;}
