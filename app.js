@@ -2479,7 +2479,7 @@ async function stuReqSend(){
   if(btn){btn.disabled=false;btn.textContent='ส่งถึงครู';}
 }
 /* ----- ฝั่งครู: กล่องข้อความ ----- */
-var _inbox=[],_inboxFilter='new',_inboxTab='stu',_tmUnread=0,_inboxStuNew=0;
+var _inbox=[],_inboxFilter='all',_inboxTab='in',_tmUnread=0,_inboxStuNew=0;
 async function refreshInboxBadge(){
   if(!USE_SUPABASE||!CURRENT_TEACHER)return;
   try{
@@ -2501,17 +2501,49 @@ async function initInboxTab(){
   tmLoad();
 }
 function inboxSetFilter(f){_inboxFilter=f;inboxRender();}
+function _mbItems(){
+  var me=CURRENT_TEACHER.id,out=[],th=_tmThreads();
+  if(_inboxTab==='in'){
+    _inbox.forEach(function(r){out.push({t:r.created_at,kind:'stu',r:r,unread:r.status==='new'});});
+    th.forEach(function(x){var rec=x.ms.filter(function(m){return m.to_id===me;});if(!rec.length)return;var l=rec[rec.length-1];out.push({t:l.created_at,kind:'tch',th:x,m:l,unread:x.unread>0});});
+  }else{
+    _inbox.forEach(function(r){if(r.reply)out.push({t:r.replied_at||r.created_at,kind:'stu-out',r:r});});
+    th.forEach(function(x){var snt=x.ms.filter(function(m){return m.from_id===me;});if(!snt.length)return;var l=snt[snt.length-1];out.push({t:l.created_at,kind:'tch-out',th:x,m:l,grp:snt.filter(function(m){return m.created_at===l.created_at&&m.body===l.body;})});});
+  }
+  return out.sort(function(a,b){return a.t<b.t?1:a.t>b.t?-1:0;});
+}
 function inboxRender(){
-  var f=document.getElementById('inbox-filter');
-  var cnt=function(s){return _inbox.filter(function(r){return s==='all'||r.status===s;}).length;};
-  if(f)f.innerHTML=[['new','รอตอบ'],['replied','ตอบแล้ว'],['closed','ปิดแล้ว'],['all','ทั้งหมด']].map(function(t){var on=_inboxFilter===t[0];return '<button onclick="inboxSetFilter(\''+t[0]+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid '+(on?'#0D9488':'#CBD5E1')+';background:'+(on?'#0D9488':'#fff')+';color:'+(on?'#fff':'#334155')+';font-weight:700;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">'+t[1]+' ('+cnt(t[0])+')</button>';}).join('');
-  var el=document.getElementById('inbox-list');if(!el)return;
-  var list=_inbox.filter(function(r){return _inboxFilter==='all'||r.status===_inboxFilter;});
-  if(!list.length){el.innerHTML='<div class="empty">ไม่มีข้อความ</div>';return;}
-  el.innerHTML=list.map(function(r){
+  var f=document.getElementById('inbox-filter'),el=document.getElementById('inbox-list');if(!el)return;
+  var items=_mbItems();
+  if(f){
+    if(_inboxTab==='in'){
+      var un=items.filter(function(x){return x.unread;}).length;
+      f.innerHTML=[['all','ทั้งหมด ('+items.length+')'],['unread','ยังไม่อ่าน/รอตอบ ('+un+')']].map(function(t){var on=_inboxFilter===t[0];return '<button onclick="inboxSetFilter(\''+t[0]+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid '+(on?'#0D9488':'#CBD5E1')+';background:'+(on?'#0D9488':'#fff')+';color:'+(on?'#fff':'#334155')+';font-weight:700;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">'+t[1]+'</button>';}).join('');
+      f.style.display='flex';
+    }else f.style.display='none';
+  }
+  if(_inboxTab==='in'&&_inboxFilter==='unread')items=items.filter(function(x){return x.unread;});
+  if(!items.length){el.innerHTML='<div class="empty">'+(_inboxTab==='in'?'ไม่มีข้อความ<br><span style="font-size:12px;">นักเรียนกด "แจ้งครู" หรือครูในโรงเรียนเดียวกันส่งมา จะขึ้นที่นี่</span>':'ยังไม่มีข้อความที่ส่ง')+'</div>';return;}
+  var tag=function(txt,bg,fg){return '<span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:6px;background:'+bg+';color:'+fg+';margin-right:4px;">'+txt+'</span>';};
+  var STU=tag('นักเรียน','#FEF3C7','#92400E'),TCH=tag('ครู','#CCFBF1','#115E59');
+  el.innerHTML=items.map(function(x){
+    if(x.kind==='stu')return _inboxStuCard(x.r,STU);
+    if(x.kind==='stu-out'){var r=x.r;return '<div class="card" style="padding:11px 14px;margin-bottom:8px;"><div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:700;">ตอบ '+escapeHtml(r.student_name||r.student_id)+' <span style="font-weight:500;font-size:12px;color:var(--text2);">· '+escapeHtml(r.room||'')+'</span></div><div style="font-size:11px;color:#94A3B8;white-space:nowrap;">'+_reqTime(x.t)+'</div></div><div style="margin-top:3px;">'+STU+'<span style="font-size:12px;color:#C2410C;">'+escapeHtml(_REQ_KINDS[r.kind]||'เรื่องอื่น ๆ')+'</span></div><div style="font-size:13px;margin-top:4px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(r.reply)+'</div></div>';}
+    var t=x.th,out=x.kind==='tch-out';
+    var who=out?'ถึง '+x.th.others.map(_tmNm).join(', '):_tmNm(x.m.from_id);
+    return '<div class="card" onclick="tmOpenThread(\''+t.id+'\')" style="padding:11px 14px;margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;">'
+      +'<div style="width:10px;padding-top:6px;">'+(x.unread?'<div style="width:10px;height:10px;border-radius:50%;background:#2563EB;"></div>':'')+'</div>'
+      +'<div style="flex:1;min-width:0;"><div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:'+(x.unread?'800':'700')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(who)+'</div><div style="font-size:11px;color:#94A3B8;white-space:nowrap;">'+_reqTime(x.t)+'</div></div>'
+      +'<div style="margin:2px 0;">'+TCH+'<span style="font-size:13px;font-weight:'+(x.unread?'800':'600')+';">'+escapeHtml(t.subject)+'</span></div>'
+      +'<div style="font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(x.m.body)+'</div>'
+      +(out?'<div style="font-size:11px;color:#0D9488;margin-top:2px;">'+_tmRead(x.grp)+'</div>':'')
+      +'</div></div>';
+  }).join('');
+}
+function _inboxStuCard(r,STU){
     return '<div class="card" style="padding:12px 14px;margin-bottom:8px;">'
      +'<div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:800;">'+escapeHtml(r.student_name||r.student_id)+' <span style="font-weight:500;font-size:12px;color:var(--text2);">· '+escapeHtml(r.room||'')+' · รหัส '+escapeHtml(r.student_id)+'</span></div><div style="font-size:12px;white-space:nowrap;">'+_reqStatusLabel(r.status)+'</div></div>'
-     +'<div style="font-size:12px;color:#C2410C;font-weight:700;margin-top:2px;">'+escapeHtml(_REQ_KINDS[r.kind]||'เรื่องอื่น ๆ')+(r.hw_title?' · ครั้งที่ '+r.hw_num+' '+escapeHtml(r.hw_title):'')+'</div>'
+     +'<div style="font-size:12px;color:#C2410C;font-weight:700;margin-top:2px;">'+STU+escapeHtml(_REQ_KINDS[r.kind]||'เรื่องอื่น ๆ')+(r.hw_title?' · ครั้งที่ '+r.hw_num+' '+escapeHtml(r.hw_title):'')+'</div>'
      +'<div style="font-size:14px;margin-top:6px;white-space:pre-wrap;word-break:break-word;">'+escapeHtml(r.message||'')+'</div>'
      +'<div style="font-size:11px;color:#94A3B8;margin-top:2px;">'+_reqTime(r.created_at)+'</div>'
      +(r.reply?'<div style="margin-top:6px;background:#ECFDF5;border-radius:10px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;"><b>ตอบแล้ว:</b> '+escapeHtml(r.reply)+'</div>':'')
@@ -2520,7 +2552,6 @@ function inboxRender(){
        +'<button onclick="inboxClose(\''+r.id+'\')" style="flex:1;padding:9px;border-radius:10px;border:none;background:#F1F5F9;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">ปิดเรื่อง</button></div>')
      +'<div style="text-align:right;margin-top:6px;"><button onclick="inboxDelete(\''+r.id+'\')" style="border:none;background:none;color:#B91C1C;font-size:12px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบ</button></div>'
      +'</div>';
-  }).join('');
 }
 async function inboxReply(id){
   var t=document.getElementById('ir-'+id),txt=t?t.value.trim():'';
@@ -2555,12 +2586,13 @@ function _profileSchoolInit(d){
 function inboxRenderTabs(){
   var el=document.getElementById('inbox-tabs');if(!el)return;
   var mk=function(id,label,n){var on=_inboxTab===id;return '<button onclick="inboxSetTab(\''+id+'\')" style="flex:1;padding:9px 6px;border-radius:12px;border:1.5px solid '+(on?'#0D9488':'#CBD5E1')+';background:'+(on?'#0D9488':'#fff')+';color:'+(on?'#fff':'#334155')+';font-weight:800;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">'+label+(n?' <span style="background:#EF4444;color:#fff;border-radius:20px;padding:0 7px;font-size:11px;margin-left:3px;">'+n+'</span>':'')+'</button>';};
-  el.innerHTML=mk('stu','นักเรียน',_inboxStuNew)+mk('tch','ครู',_tmUnread);
+  el.innerHTML=mk('in','กล่องเข้า',_inboxStuNew+_tmUnread)+mk('out','ข้อความที่ส่ง',0);
   var sh=document.getElementById('inbox-stu-head'),sl=document.getElementById('inbox-list'),tc=document.getElementById('inbox-tch');
-  var stu=_inboxTab==='stu';
-  if(sh)sh.style.display=stu?'':'none';if(sl)sl.style.display=stu?'':'none';if(tc)tc.style.display=stu?'none':'';
+  var th=!!_tmOpen;
+  el.style.display=th?'none':'flex';
+  if(sh)sh.style.display=th?'none':'';if(sl)sl.style.display=th?'none':'';if(tc)tc.style.display=th?'':'none';
 }
-function inboxSetTab(t){_inboxTab=t;_tmOpen=null;inboxRenderTabs();if(t==='tch')tmRender();}
+function inboxSetTab(t){_inboxTab=t;_tmOpen=null;inboxRenderTabs();inboxRender();}
 async function tmLoad(){
   if(!USE_SUPABASE||!CURRENT_TEACHER)return;
   var el=document.getElementById('inbox-tch');
@@ -2576,7 +2608,7 @@ async function tmLoad(){
   var ids2={};_tm.forEach(function(m){if(m.to_id===CURRENT_TEACHER.id&&!m.read_at)ids2[m.thread_id]=1;});
   inboxRenderTabs();
   ['inbox-badge','inbox-dash-badge'].forEach(function(i){var e=document.getElementById(i);if(e){var n=_inboxStuNew+_tmUnread;e.textContent=n;e.style.display=n?'inline-block':'none';}});
-  if(_inboxTab==='tch')tmRender();
+  inboxRenderTabs();if(_tmOpen)tmRenderThread();else inboxRender();
 }
 function _tmNm(id){return _tmNames[id]||'ครู';}
 function _tmThreads(){
@@ -2590,29 +2622,9 @@ function _tmThreads(){
   }).sort(function(a,b){return a.last.created_at<b.last.created_at?1:-1;});
 }
 function _tmRead(msgs){var n=msgs.filter(function(m){return m.read_at;}).length;return n===msgs.length?'✓✓ อ่านแล้ว':(n?'อ่านแล้ว '+n+'/'+msgs.length:'ส่งแล้ว');}
-function tmRender(){
-  var el=document.getElementById('inbox-tch');if(!el)return;
-  if(_tmOpen)return tmRenderThread();
-  var me=CURRENT_TEACHER.id,th=_tmThreads();
-  var h='<button onclick="tmCompose()" style="width:100%;padding:12px;border-radius:12px;border:none;background:#0D9488;color:#fff;font-weight:800;font-size:14px;cursor:pointer;font-family:Sarabun,sans-serif;margin-bottom:10px;">✏️ เขียนข้อความถึงครู</button>';
-  if(!th.length)h+='<div class="empty">ยังไม่มีข้อความจากครู<br><span style="font-size:12px;">ตั้งชื่อโรงเรียนในโปรไฟล์ แล้วกด "เขียนข้อความ" ได้เลย</span></div>';
-  h+=th.map(function(t){
-    var l=t.last,mine=l.from_id===me;
-    var who=t.others.map(_tmNm).join(', ');
-    var grp=mine?t.ms.filter(function(m){return m.from_id===me&&m.created_at===l.created_at&&m.body===l.body;}):[];
-    return '<div class="card" onclick="tmOpenThread(\''+t.id+'\')" style="padding:11px 14px;margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;">'
-      +'<div style="width:10px;padding-top:6px;">'+(t.unread?'<div style="width:10px;height:10px;border-radius:50%;background:#2563EB;"></div>':'')+'</div>'
-      +'<div style="flex:1;min-width:0;">'
-      +'<div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:'+(t.unread?'800':'700')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(mine?'ถึง ':'')+escapeHtml(who)+'</div><div style="font-size:11px;color:#94A3B8;white-space:nowrap;">'+_reqTime(l.created_at)+'</div></div>'
-      +'<div style="font-size:13px;font-weight:'+(t.unread?'800':'600')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escapeHtml(t.subject)+'</div>'
-      +'<div style="font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(mine?'คุณ: ':'')+escapeHtml(l.body)+'</div>'
-      +(mine?'<div style="font-size:11px;color:#0D9488;margin-top:2px;">'+_tmRead(grp)+'</div>':'')
-      +'</div></div>';
-  }).join('');
-  el.innerHTML=h;
-}
+function tmRender(){if(_tmOpen)tmRenderThread();else{inboxRenderTabs();inboxRender();}}
 async function tmOpenThread(id){
-  _tmOpen=id;tmRender();
+  _tmOpen=id;inboxRenderTabs();tmRenderThread();
   var me=CURRENT_TEACHER.id;
   if(_tm.some(function(m){return m.thread_id===id&&m.to_id===me&&!m.read_at;})){
     var r=await SB.rpc('tm_mark_read',{p_thread:id});
@@ -2623,7 +2635,7 @@ async function tmOpenThread(id){
 function tmRenderThread(){
   var el=document.getElementById('inbox-tch');if(!el)return;
   var me=CURRENT_TEACHER.id,t=_tmThreads().filter(function(x){return x.id===_tmOpen;})[0];
-  if(!t){_tmOpen=null;return tmRender();}
+  if(!t){_tmOpen=null;inboxRenderTabs();return inboxRender();}
   var rows=[],seen={};
   t.ms.forEach(function(m){
     if(m.from_id===me){var k=m.created_at+'|'+m.body;if(seen[k]){seen[k].to.push(m);return;}var g={mine:true,m:m,to:[m]};seen[k]=g;rows.push(g);}
@@ -2647,7 +2659,7 @@ function tmRenderThread(){
    +'<button onclick="tmHide()" style="flex:1;padding:11px;border-radius:10px;border:none;background:#FEE2E2;color:#B91C1C;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบ</button></div></div>';
   el.innerHTML=h;
 }
-function tmBack(){_tmOpen=null;tmRender();}
+function tmBack(){_tmOpen=null;inboxRenderTabs();inboxRender();}
 async function tmReply(){
   if(_tmBusy)return;
   var t=_tmThreads().filter(function(x){return x.id===_tmOpen;})[0];if(!t)return;

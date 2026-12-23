@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.55';
+var APP_VER='8.56';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.55">
+<link rel="stylesheet" href="style.css?v=8.56">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -876,9 +876,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
       <span class="sidebar-nav-label">เรียนออนไลน์</span>
     </div>
     <div class="sidebar-nav-item" onclick="showAP('inbox',this)" id="snav-inbox">
-      <span style="font-size:17px;width:18px;text-align:center;">📨</span>
-      <span class="sidebar-nav-label">ข้อความจากนักเรียน</span>
-      <span id="inbox-badge" style="display:none;margin-left:auto;background:#EF4444;color:#fff;font-size:11px;font-weight:800;border-radius:20px;padding:1px 8px;">0</span>
+      <span style="font-size:17px;width:18px;text-align:center;position:relative;display:inline-block;">📨<span id="inbox-badge" style="display:none;position:absolute;top:-8px;right:-12px;min-width:17px;height:17px;box-sizing:border-box;background:#EF4444;color:#fff;font-size:10px;font-weight:800;border-radius:9px;padding:0 4px;line-height:17px;text-align:center;">0</span></span>
+      <span class="sidebar-nav-label">กล่องข้อความ</span>
     </div>
     <div class="sidebar-nav-item" onclick="openOnboarding()" id="snav-help" style="margin-top:6px;">
       <span style="font-size:17px;width:18px;text-align:center;">❓</span>
@@ -1088,8 +1087,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         📋 ใครยังไม่ส่งงาน (พิมพ์ใบแจ้ง)
       </button>
       <button onclick="showAP('inbox',document.getElementById('snav-inbox'))" id="inbox-dash-btn"
-        style="width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#14B8A6,#0D9488);color:#fff;box-shadow:0 4px 16px rgba(20,184,166,0.3);">
-        📨 ข้อความจากนักเรียน <span id="inbox-dash-badge" style="display:none;background:#fff;color:#0D9488;font-size:12px;font-weight:800;border-radius:20px;padding:1px 9px;margin-left:6px;">0</span>
+        style="position:relative;width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:14px;border:none;cursor:pointer;font-family:Sarabun,sans-serif;background:linear-gradient(135deg,#14B8A6,#0D9488);color:#fff;box-shadow:0 4px 16px rgba(20,184,166,0.3);">
+        📨 กล่องข้อความ <span id="inbox-dash-badge" style="display:none;position:absolute;top:-8px;right:-6px;min-width:24px;height:24px;box-sizing:border-box;background:#EF4444;color:#fff;font-size:13px;font-weight:800;border-radius:12px;padding:0 7px;line-height:24px;text-align:center;border:2px solid #fff;">0</span>
       </button>
     </div>
     <!-- Status Bar -->
@@ -1687,14 +1686,16 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
   <!-- ===== CALENDAR PAGE ===== -->
   <div id="ap-inbox" class="page">
     <div class="card" style="padding:14px 16px;margin-bottom:12px;">
-      <div style="font-size:17px;font-weight:800;">📨 กล่องข้อความ</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="font-size:17px;font-weight:800;">📨 กล่องข้อความ</div>
+        <button onclick="tmCompose()" style="padding:8px 14px;border-radius:10px;border:none;background:#0D9488;color:#fff;font-weight:800;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;">✏️ เขียน</button>
+      </div>
       <div id="inbox-tabs" style="display:flex;gap:6px;margin-top:10px;"></div>
       <div id="inbox-stu-head">
-      <div style="font-size:12px;color:var(--text2);margin-top:2px;">นักเรียนกดปุ่ม "แจ้งครู" ที่หน้าของตัวเอง เช่น ส่งงานแล้วคะแนนไม่ขึ้น ตอบกลับตรงนี้ นักเรียนจะเห็นคำตอบที่หน้าของเขา</div>
-      <div style="display:flex;gap:6px;margin-top:10px;" id="inbox-filter"></div>
+        <div style="display:flex;gap:6px;margin-top:10px;" id="inbox-filter"></div>
       </div>
     </div>
-<div id="inbox-list"></div>
+    <div id="inbox-list"></div>
     <div id="inbox-tch" style="display:none;"></div>
   </div>
 
@@ -2436,7 +2437,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.55"></script>
+<script src="app.js?v=8.56"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
