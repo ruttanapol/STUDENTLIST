@@ -7161,29 +7161,48 @@ function _agRender(){
   var term=DB.currentTerm||1;
   var sel='padding:0 8px;height:38px;min-height:0;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14px;font-weight:700;font-family:Sarabun,sans-serif;background:#fff;width:auto;';
   var btn='height:38px;padding:0 12px;border-radius:10px;border:1.5px solid #CBD5E1;background:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:Sarabun,sans-serif;white-space:nowrap;';
-  var h='<div style="background:#fff;border-bottom:1.5px solid #E2E8F0;padding:8px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
-   +'<button onclick="closeAttGrid()" style="'+btn+'">✕ ปิด</button>'
-   +'<select onchange="_agChangeRoom(this.value)" style="'+sel+'">'+rooms.map(function(r){return '<option value="'+escapeHtml(r)+'"'+(r===_ag.room?' selected':'')+'>'+escapeHtml(r)+((!isPremium()&&_ag.subjects.__freeRoom&&r!==_ag.subjects.__freeRoom)?' 🔒':'')+'</option>';}).join('')+'</select>'
-   +(list.length?'<select onchange="_agChangeSubject(this.value)" style="'+sel+'max-width:230px;">'+list.map(function(x){return '<option value="'+x.id+'"'+(x.id===_ag.sid?' selected':'')+'>'+escapeHtml(x.name)+(x.code?' ('+escapeHtml(x.code)+')':'')+'</option>';}).join('')+'</select>':'')
-   +'<button onclick="_agOpenSubjectModal()" style="'+btn+'">＋ วิชา</button>'
-   +(_ag.sid?'<button onclick="_agOpenColModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;">＋ เพิ่มชั่วโมงเรียน</button>':'')
-   +(_ag.sid?'<button onclick="_agOpenBulkModal()" style="'+btn+'">＋ หลายวัน</button>':'')
-   +(_ag.sid&&_ag.data&&_ag.data.cols.length?'<button onclick="_agClearAll()" style="'+btn+'color:#B91C1C;border-color:#FCA5A5;">🗑️ ลบตารางทั้งหมด</button>':'')
-   +'<span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:'+(term===1?'#FEF3C7;color:#B45309':'#F5F3FF;color:#6D28D9')+';">ภาคเรียนที่ '+term+'</span>'
-   +'<span id="ag-status" style="font-size:12px;font-weight:700;color:#94A3B8;"></span>'
-   +'<span style="flex:1;"></span>'
-   +(_ag.sid?'<button onclick="_agExportPDF()" style="'+btn+'">🖨️ พิมพ์/PDF</button><button onclick="_agExportExcel()" style="'+btn+'">📊 Excel</button>':'')
-   +'<button onclick="_agOpenOld()" style="'+btn+'color:#64748B;margin-left:auto;">📜 ข้อมูลเดิม</button>'
-   +'<button onclick="_agOpenSubjectModal(true)" title="แก้ไข/ลบวิชานี้" style="'+btn+(_ag.sid?'':'display:none;')+'">⚙️</button>'
-   +'</div>';
+  var MOB=window.innerWidth<700;
+  var hasCols=!!(_ag.sid&&_ag.data&&_ag.data.cols.length);
+  var roomSel='<select onchange="_agChangeRoom(this.value)" style="'+sel+(MOB?'max-width:100px;':'')+'">'+rooms.map(function(r){return '<option value="'+escapeHtml(r)+'"'+(r===_ag.room?' selected':'')+'>'+escapeHtml(r)+((!isPremium()&&_ag.subjects.__freeRoom&&r!==_ag.subjects.__freeRoom)?' 🔒':'')+'</option>';}).join('')+'</select>';
+  var subjSel=list.length?'<select onchange="_agChangeSubject(this.value)" style="'+sel+(MOB?'flex:1;min-width:0;':'max-width:230px;')+'">'+list.map(function(x){return '<option value="'+x.id+'"'+(x.id===_ag.sid?' selected':'')+'>'+escapeHtml(x.name)+(x.code?' ('+escapeHtml(x.code)+')':'')+'</option>';}).join('')+'</select>':(MOB?'<span style="flex:1;"></span>':'');
+  var termEl='<span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:'+(term===1?'#FEF3C7;color:#B45309':'#F5F3FF;color:#6D28D9')+';">ภาคเรียนที่ '+term+'</span>';
+  var statusEl='<span id="ag-status" style="font-size:12px;font-weight:700;color:#94A3B8;"></span>';
+  var addBtn=_ag.sid?'<button onclick="_agOpenColModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;">＋ เพิ่มชั่วโมงเรียน</button>':'';
+  var h;
+  if(MOB){
+    var mi=function(label,fn,red){return '<div onclick="_agToggleMenu();'+fn+'" style="padding:11px 12px;min-height:44px;box-sizing:border-box;font-size:14px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;white-space:nowrap;'+(red?'color:#B91C1C;border-top:1px solid #F1F5F9;':'color:#0F172A;')+'">'+label+'</div>';};
+    h='<div style="position:relative;background:#fff;border-bottom:1.5px solid #E2E8F0;padding:8px 10px;">'
+     +'<div style="display:flex;gap:6px;align-items:center;">'
+     +'<button onclick="closeAttGrid()" style="'+btn+'padding:0 10px;">✕ ปิด</button>'+roomSel+subjSel
+     +'<button onclick="_agToggleMenu()" aria-label="เมนู" style="'+btn+'padding:0 12px;font-size:18px;">⋯</button></div>'
+     +'<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">'+termEl+statusEl+'<span style="flex:1;"></span>'+addBtn+'</div>'
+     +'<div id="ag-menu" style="display:none;position:absolute;right:10px;top:52px;z-index:20;background:#fff;border:1.5px solid #CBD5E1;border-radius:12px;padding:4px;min-width:200px;box-shadow:0 6px 20px rgba(0,0,0,.15);">'
+     +mi('＋ เพิ่มวิชา','_agOpenSubjectModal()')
+     +(_ag.sid?mi('＋ เพิ่มหลายวัน','_agOpenBulkModal()')+mi('🖨️ พิมพ์/PDF','_agExportPDF()')+mi('📊 Excel','_agExportExcel()')+mi('⚙️ ตั้งค่าวิชานี้','_agOpenSubjectModal(true)'):'')
+     +(hasCols?mi('🗑️ ลบตารางทั้งหมด','_agClearAll()',true):'')
+     +'</div></div>';
+  }else{
+    h='<div style="background:#fff;border-bottom:1.5px solid #E2E8F0;padding:8px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
+     +'<button onclick="closeAttGrid()" style="'+btn+'">✕ ปิด</button>'+roomSel+subjSel
+     +'<button onclick="_agOpenSubjectModal()" style="'+btn+'">＋ วิชา</button>'
+     +addBtn
+     +(_ag.sid?'<button onclick="_agOpenBulkModal()" style="'+btn+'">＋ หลายวัน</button>':'')
+     +(hasCols?'<button onclick="_agClearAll()" style="'+btn+'color:#B91C1C;border-color:#FCA5A5;">🗑️ ลบตารางทั้งหมด</button>':'')
+     +termEl+statusEl+'<span style="flex:1;"></span>'
+     +(_ag.sid?'<button onclick="_agExportPDF()" style="'+btn+'">🖨️ พิมพ์/PDF</button><button onclick="_agExportExcel()" style="'+btn+'">📊 Excel</button>':'')
+     +'<button onclick="_agOpenSubjectModal(true)" title="แก้ไข/ลบวิชานี้" style="'+btn+(_ag.sid?'':'display:none;')+'">⚙️</button>'
+     +'</div>';
+  }
   if(!_ag.room){h+='<div style="padding:40px;text-align:center;color:#64748B;">ยังไม่มีห้องเรียน</div>';}
   else if(!_ag.sid){
     h+='<div style="padding:40px 20px;text-align:center;color:#475569;"><div style="font-size:40px;">📋</div><div style="font-size:16px;font-weight:800;margin:8px 0;">ยังไม่มีรายวิชาของห้อง '+escapeHtml(_ag.room)+'</div><div style="font-size:13px;margin-bottom:14px;">เพิ่มรายวิชา (ชื่อวิชา + รหัสวิชา) เพื่อเริ่มเช็คชื่อตามฟอร์มของโรงเรียน</div><button onclick="_agOpenSubjectModal()" style="'+btn+'background:#2563EB;color:#fff;border-color:#2563EB;height:44px;padding:0 20px;">＋ เพิ่มรายวิชา</button></div>';
   }else if(!_ag.data){h+='<div style="padding:40px;text-align:center;color:#64748B;">กำลังโหลด...</div>';}
   else{h+='<div style="flex:1;overflow:auto;background:#fff;" id="ag-scroll">'+_agTableHTML()+'</div>'
-     +'<div style="padding:6px 12px;background:#fff;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;">แตะช่องเพื่อเปลี่ยน: <b>/</b> มา → <b style="color:#DC2626">ข</b> ขาด → <b style="color:#D97706">ส</b> สาย → <b style="color:#BE123C">ป</b> ลาป่วย → <b style="color:#6D28D9">ก</b> ลากิจ → กลับเป็น / · แตะหัวคอลัมน์เพื่อแก้วันที่/ลบ/ล้างทั้งคอลัมน์ · ร้อยละ = (มา+สาย)/ชั่วโมงทั้งหมด</div>';}
+     +'<div style="padding:6px 12px;background:#fff;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;"><span id="ag-lg-s" style="display:'+(MOB?'inline':'none')+'">แตะช่อง: <b>/</b> มา → <b style="color:#DC2626">ข</b> → <b style="color:#D97706">ส</b> → <b style="color:#BE123C">ป</b> → <b style="color:#6D28D9">ก</b> <a onclick="_agLegend()" style="color:#2563EB;font-weight:700;">(รายละเอียด)</a></span><span id="ag-lg-f" onclick="_agLegend()" style="display:'+(MOB?'none':'inline')+'">แตะช่องเพื่อเปลี่ยน: <b>/</b> มา → <b style="color:#DC2626">ข</b> ขาด → <b style="color:#D97706">ส</b> สาย → <b style="color:#BE123C">ป</b> ลาป่วย → <b style="color:#6D28D9">ก</b> ลากิจ → กลับเป็น / · แตะหัวคอลัมน์เพื่อแก้วันที่/ลบ/ล้างทั้งคอลัมน์ · ร้อยละ = (มา+สาย)/ชั่วโมงทั้งหมด</span></div>';}
   ov.innerHTML=h;
 }
+function _agToggleMenu(){var m=document.getElementById('ag-menu');if(m)m.style.display=m.style.display==='none'?'block':'none';}
+function _agLegend(){var a=document.getElementById('ag-lg-s'),b=document.getElementById('ag-lg-f');if(a&&b){var open=b.style.display!=='none';b.style.display=open?'none':'inline';a.style.display=open?'inline':'none';}}
 function _agTableHTML(){
   var cols=_ag.data.cols,stus=_agStudents();
   var b='border:1px solid #94A3B8;',th=b+'padding:2px;text-align:center;font-size:11px;background:#F1F5F9;font-weight:700;position:sticky;top:0;z-index:2;';
