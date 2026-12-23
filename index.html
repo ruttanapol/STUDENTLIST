@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.63';
+var APP_VER='8.64';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.63">
+<link rel="stylesheet" href="style.css?v=8.64">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -2422,7 +2422,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <!-- ===== ACTION POPUP ===== -->
 <div id="action-popup" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;">
   <div style="background:#fff;border-radius:20px;padding:28px 24px;max-width:300px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.25);">
-    <div id="ap-icon" style="font-size:48px;margin-bottom:10px;">⏳</div>
+    <div id="ap-icon" style="font-size:44px;margin:0 auto 12px;">⏳</div>
     <div id="ap-title" style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:6px;">กำลังดำเนินการ...</div>
     <div id="ap-sub" style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;min-height:16px;white-space:pre-line;"></div>
     <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-bottom:16px;">
@@ -2442,7 +2442,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.63"></script>
+<script src="app.js?v=8.64"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">

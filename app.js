@@ -5545,11 +5545,14 @@ function showActionPopup(title, sub, type) {
   document.getElementById('ap-btn').style.display = 'none';
   document.getElementById('ap-btn').style.background = 'linear-gradient(135deg,var(--green),var(--green-dark))';
   document.getElementById('ap-btn').textContent = '✅ เรียบร้อย';
-  document.getElementById('action-popup').style.display = 'flex';
+  const apEl = document.getElementById('action-popup');
+  apEl.style.display = 'flex';
+  apEl.classList.add('ap-busy');   // วงกลมหมุน = กำลังทำงาน
   clearTimeout(_apTimer);
   _apTimer = setTimeout(()=>{ document.getElementById('ap-bar').style.width='70%'; }, 100);
 }
 function actionPopupDone(title, sub, type) {
+  document.getElementById('action-popup').classList.remove('ap-busy');
   const icons = {add:'✅', delete:'✅', edit:'✅', upload:'🎉', success:'✅', warn:'⚠️'};
   const btnColors = {delete:'linear-gradient(135deg,var(--red),#DC2626)', warn:'linear-gradient(135deg,var(--yellow),#D97706)'};
   document.getElementById('ap-icon').textContent = icons[type]||'✅';
@@ -5566,6 +5569,7 @@ function actionPopupDone(title, sub, type) {
   _apTimer = setTimeout(closeActionPopup, 2500);
 }
 function actionPopupError(msg) {
+  document.getElementById('action-popup').classList.remove('ap-busy');
   document.getElementById('ap-icon').textContent = '❌';
   document.getElementById('ap-title').textContent = 'เกิดข้อผิดพลาด';
   document.getElementById('ap-sub').textContent = msg||'';
@@ -5579,7 +5583,9 @@ function actionPopupError(msg) {
 }
 function closeActionPopup() {
   clearTimeout(_apTimer);
-  document.getElementById('action-popup').style.display = 'none';
+  const apEl = document.getElementById('action-popup');
+  apEl.classList.remove('ap-busy');
+  apEl.style.display = 'none';
 }
 
 // ===== HOMEWORK FILE UPLOAD =====
