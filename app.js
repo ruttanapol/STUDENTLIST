@@ -7845,29 +7845,22 @@ function _sgsRenderTable(){
     +'<button onclick="_sgsRenderTable()" style="padding:9px 16px;background:#F0FDF4;color:#16A34A;border:1.5px solid #BBF7D0;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">🔄 รีเฟรชคะแนน</button>'
     +'</div>';
 
-  if(INC)html+='<div style="background:#FFFBEB;border:1.5px solid #FCD34D;color:#92400E;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.6;margin-bottom:10px;">⏳ ตั้งค่ายังไม่ครบ 100 (งานบางช่องยังไม่ครบ) คะแนนช่องที่ไม่ครบถูกปรับสัดส่วนจากงานที่ติ๊กไว้แล้ว ดูเป็นแนวทางก่อนได้ครับ</div>';
+  if(INC)html+='<div style="background:#FFFBEB;border:1.5px solid #FCD34D;color:#92400E;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.6;margin-bottom:10px;">⏳ ตั้งค่ายังไม่ครบ 100 (งานบางช่องยังไม่ครบ) แสดงคะแนนที่นักเรียนได้จริงจากงานที่ติ๊กไว้ตอนนี้ครับ</div>';
   // table
   html+='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px;border:1.5px solid #E2E8F0;">'
     +'<table style="border-collapse:collapse;min-width:100%;font-size:13px;font-family:Sarabun,sans-serif;">'
     +'<thead><tr style="background:#EFF6FF;">'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;min-width:34px;">#</th>'
     +'<th style="padding:10px 10px;border-bottom:2px solid #BFDBFE;text-align:left;min-width:140px;">ชื่อ-นามสกุล</th>'
-    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;color:#7C3AED;">คะแนนจริง<br><span style="font-size:10px;font-weight:400;">/100</span></th>';
+    +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;color:#7C3AED;">คะแนนที่ได้<br><span style="font-size:10px;font-weight:400;">จาก 100</span></th>';
   _sgsCfg.sections.forEach(function(sec){
     var _sm=_sgsSecMax(sec);
-    html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+sec.name+'<br><span style="font-size:10px;font-weight:400;color:#64748B;">เต็ม '+sec.max+'</span>'+(!sec.hws.length?'<br><span style="font-size:10px;color:#D97706;">ยังไม่ติ๊กงาน</span>':_sm!==sec.max?'<br><span style="font-size:10px;color:#D97706;">งาน '+_sm+'/'+sec.max+'</span>':'')+'</th>';
+    html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+sec.name+'<br><span style="font-size:10px;font-weight:400;color:#64748B;">เต็ม '+sec.max+'</span>'+(!sec.hws.length?'<br><span style="font-size:10px;color:#D97706;">ยังไม่ติ๊กงาน</span>':_sm!==sec.max?'<br><span style="font-size:10px;color:#D97706;">งานที่ติ๊กเต็ม '+_sm+'</span>':'')+'</th>';
   });
   html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;background:#F0FDF4;">รวม SGS</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;background:#DCFCE7;color:#16A34A;white-space:nowrap;">อ่าน-คิด<br>วิเคราะห์<br><span style=\"font-size:9px;font-weight:400;\">/3</span></th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;">สถานะ</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">เกลี่ย</th>'
-    +'</tr>'
-    +'<tr style="background:#FFF7ED;">'
-    +'<td colspan="3" style="padding:6px 10px;font-size:12px;font-weight:700;color:#B45309;text-align:right;">คะแนนขั้นต่ำ:</td>';
-  _sgsCfg.sections.forEach(function(sec){
-    html+='<td style="padding:3px;text-align:center;"><input type="number" class="sgs-min-inp" data-sec="'+sec.id+'" min="0" max="'+sec.max+'" value="'+(sec.minScore||'')+'" placeholder="0" style="width:58px;height:28px;border:1.5px solid #FCD34D;border-radius:7px;text-align:center;font-size:12px;font-weight:700;font-family:Sarabun,sans-serif;background:#FFFBEB;outline:none;"></td>';
-  });
-  html+='<td colspan="3" style="padding:6px;font-size:10px;color:#B45309;text-align:center;">เกลี่ยจะไม่ลดต่ำกว่านี้</td>'
     +'</tr>'
     +'</thead><tbody>';
   stus.forEach(function(s,i){
@@ -8374,7 +8367,7 @@ function _sgsPreFillFromHW(){
         return sum;
       },0);
       var selMax=secHWs.reduce(function(sum,h){return sum+(h.maxScore||100);},0);
-      _sgsScores[s.id][sec.id]=!secHWs.length?null:(selMax!==sec.max&&selMax>0?Math.round(score/selMax*sec.max):Math.round(score));
+      _sgsScores[s.id][sec.id]=!secHWs.length?null:Math.round(score);
     });
   });
 }
