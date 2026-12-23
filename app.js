@@ -2621,6 +2621,7 @@ function showAP(id,btn){
   if(id==='attend') {
     if(!checkFeatureGate('attendance','เช็คชื่อ')) return;
   }
+  if(id==='attend'&&!isPremium()&&!isBypassAccount()){showUpgradeModal('🔒 เช็คชื่อเฉพาะแพลน Premium');return;}
   // sync sidebar nav items
   ['scan','dash','media','manage','attend','calendar','online','inbox','grade','sgs'].forEach(function(p){
     var sn = document.getElementById('snav-'+p);
