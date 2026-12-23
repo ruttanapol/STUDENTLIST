@@ -7826,8 +7826,7 @@ function _sgsAutoDistribute(sid){
 
 
 function _sgsRenderTable(){
-  var totalMax=_sgsCfg.sections.reduce(function(s,sec){return s+sec.max;},0);
-  if(totalMax!==100){alert('คะแนนเต็มรวมต้องเท่ากับ 100 (ตอนนี้ '+totalMax+')');return;}
+  var INC=_sgsIncomplete();
   var el=document.getElementById(_sgsTargetId||'sgs-content');if(!el){console.error('[SGS] el not found:',_sgsTargetId);return;}
   var stus=DB.students.filter(function(s){return s.room===_sgsRoom;}).sort(stuCmp);
   console.log('[SGS] room='+_sgsRoom+' stus='+stus.length+' el='+( el?el.id:'null')+' targetId='+_sgsTargetId);
@@ -7846,6 +7845,7 @@ function _sgsRenderTable(){
     +'<button onclick="_sgsRenderTable()" style="padding:9px 16px;background:#F0FDF4;color:#16A34A;border:1.5px solid #BBF7D0;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">🔄 รีเฟรชคะแนน</button>'
     +'</div>';
 
+  if(INC)html+='<div style="background:#FFFBEB;border:1.5px solid #FCD34D;color:#92400E;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.6;margin-bottom:10px;">⏳ ตั้งค่ายังไม่ครบ 100 (งานบางช่องยังไม่ครบ) คะแนนช่องที่ไม่ครบถูกปรับสัดส่วนจากงานที่ติ๊กไว้แล้ว ดูเป็นแนวทางก่อนได้ครับ</div>';
   // table
   html+='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px;border:1.5px solid #E2E8F0;">'
     +'<table style="border-collapse:collapse;min-width:100%;font-size:13px;font-family:Sarabun,sans-serif;">'
@@ -7854,7 +7854,8 @@ function _sgsRenderTable(){
     +'<th style="padding:10px 10px;border-bottom:2px solid #BFDBFE;text-align:left;min-width:140px;">ชื่อ-นามสกุล</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;color:#7C3AED;">คะแนนจริง<br><span style="font-size:10px;font-weight:400;">/100</span></th>';
   _sgsCfg.sections.forEach(function(sec){
-    html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+sec.name+'<br><span style="font-size:10px;font-weight:400;color:#64748B;">เต็ม '+sec.max+'</span></th>';
+    var _sm=_sgsSecMax(sec);
+    html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;">'+sec.name+'<br><span style="font-size:10px;font-weight:400;color:#64748B;">เต็ม '+sec.max+'</span>'+(!sec.hws.length?'<br><span style="font-size:10px;color:#D97706;">ยังไม่ติ๊กงาน</span>':_sm!==sec.max?'<br><span style="font-size:10px;color:#D97706;">งาน '+_sm+'/'+sec.max+'</span>':'')+'</th>';
   });
   html+='<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;white-space:nowrap;background:#F0FDF4;">รวม SGS</th>'
     +'<th style="padding:10px 8px;border-bottom:2px solid #BFDBFE;text-align:center;background:#DCFCE7;color:#16A34A;white-space:nowrap;">อ่าน-คิด<br>วิเคราะห์<br><span style=\"font-size:9px;font-weight:400;\">/3</span></th>'
@@ -7891,10 +7892,10 @@ function _sgsRenderTable(){
         +'</td>';
     });
 
-    var totColor=ok?'#16A34A':'#DC2626';
+    var totColor=INC?'#64748B':(ok?'#16A34A':'#DC2626');
     html+='<td id="sgstot_'+s.id+'" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:800;font-size:14px;color:'+totColor+';background:#F0FDF4;">'+( sgsTotal||'-')+'</td>'
       +'<td id="sgsrta_'+s.id+'" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-weight:800;font-size:16px;background:#DCFCE7;color:'+rtaColor(calcRTA(actual))+';">'+calcRTA(actual)+'</td>'
-      +'<td id="sgsok_'+s.id+'"" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-size:16px;">'+(ok&&sgsTotal>0?'✅':'⚠️')+'</td>'
+      +'<td id="sgsok_'+s.id+'"" style="padding:8px;border-bottom:1px solid #F1F5F9;text-align:center;font-size:16px;">'+(INC?'⏳':(ok&&sgsTotal>0?'✅':'⚠️'))+'</td>'
       +'<td style="padding:4px;border-bottom:1px solid #F1F5F9;text-align:center;">'
       +'<button onclick="_sgsAutoSingle(\''+s.id+'\')" style="padding:4px 8px;background:#EFF6FF;color:#2563EB;border:1.5px solid #BFDBFE;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">เกลี่ย</button>'
       +'</td></tr>';
@@ -7940,8 +7941,9 @@ function _sgsUpdateRow(sid){
   var ok=Math.abs(sgsTotal-actual)<0.01;
   var totEl=document.getElementById('sgstot_'+sid);
   var okEl=document.getElementById('sgsok_'+sid);
-  if(totEl){totEl.textContent=sgsTotal||'-';totEl.style.color=ok?'#16A34A':'#DC2626';}
-  if(okEl)okEl.textContent=ok&&sgsTotal>0?'✅':'⚠️';
+  var INC=_sgsIncomplete();
+  if(totEl){totEl.textContent=sgsTotal||'-';totEl.style.color=INC?'#64748B':(ok?'#16A34A':'#DC2626');}
+  if(okEl)okEl.textContent=INC?'⏳':(ok&&sgsTotal>0?'✅':'⚠️');
   var rtaEl=document.getElementById("sgsrta_"+sid);if(rtaEl){rtaEl.textContent=calcRTA(actual);rtaEl.style.color=rtaColor(calcRTA(actual));}
 }
 
@@ -8349,13 +8351,15 @@ function rtaColor(v){return v>=3?"#16A34A":v>=2?"#2563EB":v>=1?"#F59E0B":"#DC262
 function _sgsValidateHW(){
   var hws=termHWs(DB&&DB.homeworks?DB.homeworks:[]).filter(function(h){return !h.room||h.room===_sgsRoom;});
   var errs=[];
-  _sgsCfg.sections.forEach(function(sec){
-    var selMax=sec.hws.reduce(function(s,n){var h=hws.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
-    if(selMax!==sec.max) errs.push(sec.name+': เลือกงานรวมเต็ม '+selMax+' แต่กำหนดไว้ '+sec.max);
-  });
+  if(!_sgsCfg.sections.some(function(sec){return sec.hws.length>0;})) errs.push('ยังไม่ได้เลือกงานในช่องใดเลย');
   return errs;
 }
 
+function _sgsSecMax(sec){
+  var hws=termHWs().filter(function(h){return !h.room||h.room===_sgsRoom;});
+  return sec.hws.reduce(function(sum,n){var h=hws.find(function(x){return x.num===n;});return sum+(h?h.maxScore||100:0);},0);
+}
+function _sgsIncomplete(){return _sgsCfg.sections.some(function(sec){return !sec.hws.length||_sgsSecMax(sec)!==sec.max;})||_sgsCfg.sections.reduce(function(a,b){return a+b.max;},0)!==100;}
 function _sgsPreFillFromHW(){
   var room=_sgsRoom;
   var stus=DB.students.filter(function(s){return s.room===room;});
@@ -8369,7 +8373,8 @@ function _sgsPreFillFromHW(){
         if(sub) return sum+(sub.score!==null&&sub.score!==undefined?Number(sub.score):(h.maxScore||100));
         return sum;
       },0);
-      _sgsScores[s.id][sec.id]=Math.round(score);
+      var selMax=secHWs.reduce(function(sum,h){return sum+(h.maxScore||100);},0);
+      _sgsScores[s.id][sec.id]=!secHWs.length?null:(selMax!==sec.max&&selMax>0?Math.round(score/selMax*sec.max):Math.round(score));
     });
   });
 }
@@ -8408,8 +8413,8 @@ function _renderSGSConfig(){
   _sgsCfg.sections.forEach(function(sec){
     var selMax=sec.hws.reduce(function(s,n){var h=hws.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
     var secOk=sec.hws.length>0&&selMax===sec.max;
-    var valColor=sec.hws.length===0?'#94A3B8':secOk?'#16A34A':selMax>sec.max?'#DC2626':'#F59E0B';
-    var valMsg=sec.hws.length===0?'ยังไม่ได้เลือก':secOk?'✅ ครบ':selMax>sec.max?'❌ เกิน '+selMax+'/'+sec.max:'⚠️ ขาด '+selMax+'/'+sec.max;
+    var valColor=sec.hws.length===0?'#94A3B8':secOk?'#16A34A':'#F59E0B';
+    var valMsg=sec.hws.length===0?'ยังไม่ได้เลือก':secOk?'✅ ครบ':selMax>sec.max?'⚠️ งานเกิน '+selMax+'/'+sec.max+' (ปรับสัดส่วนลง)':'⏳ งานยังไม่ครบ '+selMax+'/'+sec.max+' (ปรับสัดส่วนให้)';
     var hwOpts=hws.map(function(h){
       var on=sec.hws.indexOf(h.num)>=0;
       var other=null;
@@ -8440,13 +8445,13 @@ function _renderSGSConfig(){
     var sm=sec.hws.reduce(function(s,n){var h=hws.find(function(x){return x.num===n;});return s+(h?h.maxScore||100:0);},0);
     return sec.hws.length>0&&sm===sec.max;
   });
-  var canSave=totalOk&&allSecOk;
+  var canSave=_sgsCfg.sections.some(function(sec){return sec.hws.length>0;});
   html+='<div style="background:#F8FAFC;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">'
-    +'<div style="font-size:13px;font-weight:700;color:'+(totalOk?'#16A34A':'#DC2626')+';"> รวมคะแนนเต็ม: '+totalMax+'/100</div>'
-    +'<div style="font-size:12px;color:'+(canSave?'#16A34A':'#F59E0B')+';font-weight:700;">'+(canSave?'✅ พร้อมบันทึก':allSecOk?'':'⚠️ บางช่องยังไม่ครบ')+'</div>'
+    +'<div style="font-size:13px;font-weight:700;color:'+(totalOk?'#16A34A':'#F59E0B')+';"> รวมคะแนนเต็ม: '+totalMax+'/100</div>'
+    +'<div style="font-size:12px;color:'+(canSave?'#16A34A':'#F59E0B')+';font-weight:700;">'+(!canSave?'⚠️ ติ๊กงานอย่างน้อย 1 ช่อง':(totalOk&&allSecOk?'✅ ครบ 100 พร้อมบันทึก':'💾 บันทึกได้ (ยังไม่ครบ 100 ก็เช็คใน SGS ได้)'))+'</div>'
     +'</div>'
     +'<div style="display:flex;gap:8px;">'
-    +'<button id="sgscfg-save-btn" onclick="_sgsSaveCfg()" style="flex:1;padding:12px;background:'+(canSave?'#2563EB':'#94A3B8')+';color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">'+(canSave?'💾 บันทึกตั้งค่า':'⚠️ กรุณาตั้งค่าให้ครบก่อน')+'</button>'
+    +'<button id="sgscfg-save-btn" onclick="_sgsSaveCfg()" style="flex:1;padding:12px;background:'+(canSave?'#2563EB':'#94A3B8')+';color:#fff;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:Sarabun,sans-serif;">'+(canSave?'💾 บันทึกตั้งค่า':'⚠️ ติ๊กงานอย่างน้อย 1 ช่องก่อน')+'</button>'
     +'</div>';
 
   el.innerHTML=html;
