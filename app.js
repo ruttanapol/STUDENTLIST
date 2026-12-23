@@ -2681,10 +2681,10 @@ async function sigLoad(force){
   return _SIG;
 }
 function sigGet(){return (CURRENT_TEACHER&&_SIG_TID===CURRENT_TEACHER.id)?_SIG:null;}
-function _sigSignHTML(){
+function _sigSignHTML(sm){
   var name=escapeHtml((CURRENT_TEACHER&&CURRENT_TEACHER.display_name)||'................................'),sg=sigGet();
   if(!sg)return 'ลงชื่อ ................................................ ครูผู้สอน &nbsp;&nbsp; ('+name+')';
-  return 'ลงชื่อ <span style="display:inline-block;position:relative;width:62mm;height:1em;border-bottom:1px dotted #000;vertical-align:baseline;"><img src="'+sg+'" alt="" style="position:absolute;left:50%;bottom:1mm;transform:translateX(-50%);height:15mm;max-width:60mm;"></span> ครูผู้สอน &nbsp;&nbsp; ('+name+')';
+  return 'ลงชื่อ <span style="display:inline-block;position:relative;width:'+(sm?'40':'62')+'mm;height:1em;border-bottom:1px dotted #000;vertical-align:baseline;"><img src="'+sg+'" alt="" style="position:absolute;left:50%;bottom:0.5mm;transform:translateX(-50%);height:'+(sm?'9':'15')+'mm;max-width:'+(sm?'38':'60')+'mm;"></span> ครูผู้สอน &nbsp;&nbsp; ('+name+')';
 }
 // รูปถ่าย/สแกนลายเซ็น → ลบพื้นหลังกระดาษ ตัดขอบ ย่อ → PNG โปร่งใส
 function sigProcessFile(file){
@@ -7969,7 +7969,7 @@ function _agExportPDF(){
      +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">วันที่</th>'+dy+'</tr>'
      +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">ชั่วโมงที่</th>'+hr+(isLastCol?['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:4.8mm;">'+x+'</th>';}).join(''):'')+'</tr>'
      +'</thead><tbody>'+rows+'</tbody></table>'
-     +(isLast?'<div style="margin-top:'+(sigGet()?'14':'6')+'mm;font-size:11pt;text-align:right;">'+_sigSignHTML()+'</div>':'')
+     +(isLast?'<div style="margin-top:'+(sigGet()?'8':'5')+'mm;font-size:8.5pt;text-align:right;">'+_sigSignHTML(1)+'</div>':'')
      +'</div>';
   }).join('');
   var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 portrait;margin:7mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0 0 2px;font-size:12pt;}.s{text-align:center;font-size:11pt;margin:0 0 5px;}table{border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:8pt;font-weight:700;padding:0;line-height:1.15;white-space:nowrap;}</style></head><body>'
