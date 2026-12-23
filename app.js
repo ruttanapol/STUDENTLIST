@@ -7917,7 +7917,7 @@ function _agExportPDF(){
   if(!isPremium()){showUpgradeModal('Export เช็คชื่อ เฉพาะแพลน Premium 🔒');return;}
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
   var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),gb=_agBands();
-  var HWm=4.9,b='border:1px solid #000;',td=b+'text-align:center;font-size:8.5pt;padding:0;height:5.8mm;line-height:1.15;',cw='width:'+HWm+'mm;min-width:'+HWm+'mm;max-width:'+HWm+'mm;';
+  var HWm=4.9,b='border:1px solid #000;',td=b+'text-align:center;font-size:8.5pt;padding:0;height:5.3mm;line-height:1.1;',cw='width:'+HWm+'mm;min-width:'+HWm+'mm;max-width:'+HWm+'mm;';
   var grp=function(arr,keyf){var o=[];arr.forEach(function(c){var k=keyf(c);if(o.length&&o[o.length-1].k===k)o[o.length-1].n++;else o.push({k:k,n:1});});return o;};
   // แบ่งคอลัมน์เป็นหลายหน้าตามความกว้างกระดาษ: ทุกหน้าใส่หัวเรื่อง + คอลัมน์ซ้าย (เลขที่/เลขประจำตัว/ชื่อ) ซ้ำ หน้าสุดท้ายมีช่องรวม ม ส ป ก ข
   var AVAIL=98,SUMW=0; // ฟอร์มโรงเรียน A4 แนวตั้ง: 20 ชั่วโมง/หน้า + ช่องรวม 5 ช่อง (กันที่ไว้ให้ทุกหน้า)
@@ -7934,7 +7934,7 @@ function _agExportPDF(){
     chunks[chunks.length-1]=l1;chunks.push(l2);
   }
   // แบ่งแถวนักเรียนเป็นช่วง ๆ ให้แต่ละหน้าพอดี (ช่วงสุดท้ายเผื่อที่ให้ช่องลงชื่อ)
-  var RMAX=38,RLAST=36,nS=stus.length,blocks=[],nBl=1;
+  var RMAX=42,RLAST=40,nS=stus.length,blocks=[],nBl=1;
   while((nBl-1)*RMAX+RLAST<nS)nBl++;
   if(nBl===1)blocks.push(stus.slice());
   else{var lastN=Math.min(RLAST,Math.ceil(nS/nBl)),rest=nS-lastN,per=Math.ceil(rest/(nBl-1)),q2=0;
