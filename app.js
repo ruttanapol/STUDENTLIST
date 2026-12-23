@@ -409,10 +409,12 @@ function applyTermTheme(t) {
 var THEMES=[
   {id:'default',name:'ปกติ',period:'ธีมมาตรฐาน',ready:true,bar:'linear-gradient(135deg,#4F8EF7,#7C3AED)',bg:'#F0F4FF'},
   {id:'xmas',name:'คริสต์มาส',period:'ธ.ค. · ครบชุด',ready:true,fx:'snow',bar:'linear-gradient(135deg,#E53935,#C62828 50%,#A31515)',bg:'#FFF6F0',gar:'themes/xmas/g1.webp',stk:['s05','s06','s02','s03']},
-  {id:'newyear',name:'ปีใหม่',period:'31 ธ.ค. - 2 ม.ค.',ready:false,bar:'linear-gradient(135deg,#F59E0B,#7C3AED)',bg:'#FFFBEB'},
-  {id:'songkran',name:'สงกรานต์',period:'13-15 เม.ย.',ready:false,bar:'linear-gradient(135deg,#06B6D4,#F59E0B)',bg:'#ECFEFF'},
-  {id:'loykrathong',name:'ลอยกระทง',period:'พ.ย.',ready:false,bar:'linear-gradient(135deg,#F97316,#7C2D12)',bg:'#FFF7ED'},
-  {id:'teacherday',name:'วันครู / วันเด็ก',period:'ม.ค.',ready:false,bar:'linear-gradient(135deg,#EC4899,#BE123C)',bg:'#FFF1F2'}
+  {id:'newyear',name:'ปีใหม่',period:'31 ธ.ค. - 2 ม.ค.',ready:true,fx:'confetti',bar:'linear-gradient(135deg,#8B5CF6,#6D28D9 50%,#4C1D95)',bg:'#F8F4FF',gar:'themes/newyear/g1.webp',stk:['crown', 'hat', 'gift', 'star']},
+  {id:'songkran',name:'สงกรานต์',period:'13-15 เม.ย.',ready:true,fx:'drop',bar:'linear-gradient(135deg,#22D3EE,#0891B2 50%,#0E7490)',bg:'#ECFEFF',gar:'themes/songkran/g1.webp',stk:['gun1', 'plum', 'bowl', 'girl']},
+  {id:'valentine',name:'วาเลนไทน์',period:'14 ก.พ.',ready:true,fx:'heart',bar:'linear-gradient(135deg,#FB7185,#E11D48 50%,#BE123C)',bg:'#FFF1F5',gar:'themes/valentine/g1.webp',stk:['giftheart', 'love', 'bear', 'rose']},
+  {id:'childrensday',name:'วันเด็ก',period:'ม.ค. (เสาร์ที่ 2)',ready:true,fx:'star',bar:'linear-gradient(135deg,#FB923C,#F97316 50%,#EA580C)',bg:'#FFF8EE',gar:'themes/childrensday/g1.webp',stk:['rocket', 'bear', 'trophy', 'star']},
+  {id:'bear',name:'หมีเขียว',period:'ธีมน่ารัก ใช้ได้ทั้งปี',ready:true,fx:'leaf',bar:'linear-gradient(135deg,#84B94A,#5E9E34 50%,#437A26)',bg:'#F6FAEC',gar:'themes/bear/g1.webp',stk:['head', 'boba', 'frog', 'acorn']},
+  {id:'loykrathong',name:'ลอยกระทง',period:'พ.ย.',ready:false,bar:'linear-gradient(135deg,#F97316,#7C2D12)',bg:'#FFF7ED'}
 ];
 var _siteTheme={id:'default',decor:true,fx:true,bg:true};
 function _txFx(on,type){
