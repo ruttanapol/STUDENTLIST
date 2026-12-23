@@ -784,10 +784,10 @@ img.ic{width:1.25em;height:1.25em;object-fit:contain;vertical-align:-0.28em;disp
   --green:#2E9E4F; --green-light:#DDF3E3;
   --bg:#FFF6F0; --border:#F2D2C6;
   --term-primary:#C62828; --term-primary-lt:#FDECEA;
-  --term-topbar:linear-gradient(135deg,#C62828 0%,#9B1C1C 55%,#1B6B2E 100%);
-  --term-hero:linear-gradient(135deg,#C62828 0%,#9B1C1C 55%,#1B6B2E 100%);
+  --term-topbar:linear-gradient(135deg,#E53935 0%,#D32F2F 55%,#2E9E4F 100%);
+  --term-hero:linear-gradient(135deg,#E53935 0%,#D32F2F 55%,#2E9E4F 100%);
 }
-:root[data-theme="xmas"] .login-wrap{background:linear-gradient(160deg,#C62828 0%,#8E1B1B 48%,#1B6B2E 100%);}
+:root[data-theme="xmas"] .login-wrap{background:linear-gradient(160deg,#E53935 0%,#D32F2F 50%,#2E9E4F 100%);}
 /* --- คริสต์มาส: พื้นหลังลาย --- */
 :root.tx-bg[data-theme="xmas"] body{background-image:url(themes/xmas/bg-tile.webp);background-size:420px;}
 /* --- คริสต์มาส: ตัวตกแต่ง --- */
