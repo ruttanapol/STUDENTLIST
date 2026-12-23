@@ -539,6 +539,7 @@ function loadDB(){const d=lsGet('hwdb5');if(d)DB=d;try{const t=localStorage.getI
 function saveDB(){if(!USE_SUPABASE)lsSet('hwdb5',DB);}
 
 async function loadFromSupabase() {
+  try{ if(CURRENT_TEACHER) sigLoad(); }catch(_){}
   if(!SB) return;
   // filter by teacher_id if logged in as teacher
   const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : null;
@@ -1353,7 +1354,7 @@ function showProfileModal(){
     document.getElementById('profile-username').value=data.username||'';
     document.getElementById('profile-display-name').value=data.display_name||'';
     _profileTagsRender(Array.isArray(data.subject_tags)?data.subject_tags:[]);
-    _profileSchoolInit(data);
+    _profileSchoolInit(data);sigRender();sigLoad().then(sigRender);
     (function(){var cb=document.getElementById('profile-rank-on');if(cb)cb.checked=!(DB.calcPub&&DB.calcPub.__rank&&DB.calcPub.__rank.off);})();
     document.getElementById('profile-email').value=data.email||'';
     // โหลดรูปโปรไฟล์
@@ -2667,6 +2668,87 @@ async function inboxDelete(id){
 /* ===== ข้อความครู ↔ ครู (โรงเรียนเดียวกัน) ===== */
 var _TM_GROUPS=['ภาษาไทย','คณิตศาสตร์','วิทยาศาสตร์และเทคโนโลยี','สังคมศึกษา ศาสนา และวัฒนธรรม','สุขศึกษาและพลศึกษา','ศิลปะ','การงานอาชีพ','ภาษาต่างประเทศ','อื่น ๆ'];
 var _sn=[],_tm=[],_tmNames={},_tmOpen=null,_tmColl=null,_tmSel={},_tmBusy=false;
+
+// ===== ลายเซ็นครู (เก็บส่วนตัวในตาราง teacher_private: เห็นได้เฉพาะเจ้าของ) =====
+var _SIG=null,_SIG_TID=null;
+async function sigLoad(force){
+  if(!USE_SUPABASE||!CURRENT_TEACHER)return null;
+  if(_SIG_TID===CURRENT_TEACHER.id&&!force)return _SIG;
+  try{
+    var r=await SB.from('teacher_private').select('signature').eq('teacher_id',CURRENT_TEACHER.id).maybeSingle();
+    _SIG=(r&&r.data&&r.data.signature)||null;_SIG_TID=CURRENT_TEACHER.id;
+  }catch(e){}
+  return _SIG;
+}
+function sigGet(){return (CURRENT_TEACHER&&_SIG_TID===CURRENT_TEACHER.id)?_SIG:null;}
+function _sigSignHTML(){
+  var name=escapeHtml((CURRENT_TEACHER&&CURRENT_TEACHER.display_name)||'................................'),sg=sigGet();
+  if(!sg)return 'ลงชื่อ ................................................ ครูผู้สอน &nbsp;&nbsp; ('+name+')';
+  return 'ลงชื่อ <span style="display:inline-block;position:relative;width:62mm;height:1em;border-bottom:1px dotted #000;vertical-align:baseline;"><img src="'+sg+'" alt="" style="position:absolute;left:50%;bottom:1mm;transform:translateX(-50%);height:15mm;max-width:60mm;"></span> ครูผู้สอน &nbsp;&nbsp; ('+name+')';
+}
+// รูปถ่าย/สแกนลายเซ็น → ลบพื้นหลังกระดาษ ตัดขอบ ย่อ → PNG โปร่งใส
+function sigProcessFile(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file),img=new Image();
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('เปิดรูปไม่ได้'));};
+    img.onload=function(){
+      try{
+        var W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,1000/Math.max(W,H));
+        var w=Math.max(1,Math.round(W*sc)),h=Math.max(1,Math.round(H*sc));
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        var x=c.getContext('2d',{willReadFrequently:true});
+        x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
+        var d=x.getImageData(0,0,w,h),p=d.data,n=w*h,lum=new Uint8Array(n),hist=new Uint32Array(256),i,v;
+        for(i=0;i<n;i++){v=(p[i*4]*0.299+p[i*4+1]*0.587+p[i*4+2]*0.114)|0;lum[i]=v;hist[v]++;}
+        var acc=0,bg=255;for(v=0;v<256;v++){acc+=hist[v];if(acc>=n*0.9){bg=v;break;}}
+        bg=Math.max(bg,110);
+        var hi=bg*0.86,lo=bg*0.5,minX=w,minY=h,maxX=-1,maxY=-1,ink=0;
+        for(i=0;i<n;i++){
+          var a=(hi-lum[i])/(hi-lo);a=a<0?0:a>1?1:a;
+          p[i*4]=p[i*4]*0.6|0;p[i*4+1]=p[i*4+1]*0.6|0;p[i*4+2]=p[i*4+2]*0.6|0;p[i*4+3]=a*255;
+          if(a>0.25){ink++;var px=i%w,py=(i/w)|0;if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;}
+        }
+        if(ink<30||maxX<0){rej(new Error('ไม่พบลายเซ็นในรูป ลองถ่ายให้เห็นลายเซ็นชัดบนกระดาษขาว'));return;}
+        if(ink>n*0.45){rej(new Error('รูปมีส่วนมืดมากเกินไป ลองถ่ายบนกระดาษขาวในที่สว่าง'));return;}
+        x.putImageData(d,0,0);
+        var m=8;minX=Math.max(0,minX-m);minY=Math.max(0,minY-m);maxX=Math.min(w-1,maxX+m);maxY=Math.min(h-1,maxY+m);
+        var cw=maxX-minX+1,ch=maxY-minY+1,k=Math.min(1,700/cw);
+        var o=document.createElement('canvas');o.width=Math.max(1,Math.round(cw*k));o.height=Math.max(1,Math.round(ch*k));
+        o.getContext('2d').drawImage(c,minX,minY,cw,ch,0,0,o.width,o.height);
+        var out=o.toDataURL('image/png');
+        if(out.length>380000){rej(new Error('ไฟล์ลายเซ็นใหญ่เกินไป'));return;}
+        res(out);
+      }catch(e){rej(e);}
+    };
+    img.src=url;
+  });
+}
+function sigRender(){
+  var box=document.getElementById('profile-sig-box'),del=document.getElementById('profile-sig-del');if(!box)return;
+  var sg=sigGet();
+  box.innerHTML=sg?'<img src="'+sg+'" alt="ลายเซ็น" style="max-height:80px;max-width:100%;">':'ยังไม่มีลายเซ็น';
+  if(del)del.style.display=sg?'':'none';
+}
+async function sigUpload(inp){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  if(!/^image\//.test(f.type)){toast('กรุณาเลือกไฟล์รูปภาพ','warn');return;}
+  showActionPopup('กำลังทำลายเซ็น...',f.name,'upload');
+  try{
+    var du=await sigProcessFile(f);
+    var r=await SB.from('teacher_private').upsert({teacher_id:CURRENT_TEACHER.id,signature:du,updated_at:new Date().toISOString()},{onConflict:'teacher_id'});
+    if(r.error)throw r.error;
+    _SIG=du;_SIG_TID=CURRENT_TEACHER.id;sigRender();
+    actionPopupDone('บันทึกลายเซ็นแล้ว','จะใส่ในเอกสาร PDF ที่มีช่องลงชื่อ','upload');
+  }catch(e){closeActionPopup();toast('บันทึกลายเซ็นไม่สำเร็จ: '+(e&&e.message||e),'err');}
+}
+async function sigDelete(){
+  if(!confirm('ลบลายเซ็นออกจากระบบ?'))return;
+  try{
+    var r=await SB.from('teacher_private').delete().eq('teacher_id',CURRENT_TEACHER.id);
+    if(r.error)throw r.error;
+    _SIG=null;_SIG_TID=CURRENT_TEACHER.id;sigRender();toast('ลบลายเซ็นแล้ว');
+  }catch(e){toast('ลบไม่สำเร็จ: '+(e&&e.message||e),'err');}
+}
 function _profileSchoolInit(d){
   var s=document.getElementById('profile-school'),g=document.getElementById('profile-subject-group');
   if(!s||!g)return;
@@ -7859,7 +7941,7 @@ function _agExportPDF(){
    +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">วันที่</th>'+dy+'</tr>'
    +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">ชั่วโมงที่</th>'+hr+['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:7mm;">'+x+'</th>';}).join('')+'</tr>'
    +'</thead><tbody>'+rows+'</tbody></table>'
-   +'<div style="margin-top:8mm;font-size:12pt;text-align:right;">ลงชื่อ ................................................ ครูผู้สอน &nbsp;&nbsp; ('+escapeHtml((CURRENT_TEACHER&&CURRENT_TEACHER.display_name)||'................................')+')</div>'
+   +'<div style="margin-top:'+(sigGet()?'18':'8')+'mm;font-size:12pt;text-align:right;">'+_sigSignHTML()+'</div>'
    +'</body></html>';
   var w=window.open('','_blank','width=1100,height=800');if(!w){toast('กรุณาอนุญาต Popup เพื่อพิมพ์','warn');return;}
   w.document.write(html);w.document.close();_winPrintWithFont(w,500);
