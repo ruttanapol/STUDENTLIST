@@ -7916,33 +7916,64 @@ function _agHeadInfo(){
 function _agExportPDF(){
   if(!isPremium()){showUpgradeModal('Export เช็คชื่อ เฉพาะแพลน Premium 🔒');return;}
   var d=_ag.data;if(!d||!d.cols.length){toast('ยังไม่มีชั่วโมงเรียน','warn');return;}
-  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),bands=_agBands();
+  var I=_agHeadInfo(),cols=d.cols,stus=_agStudents(),gb=_agBands();
   var b='border:1px solid #000;',td=b+'text-align:center;font-size:10pt;padding:1px 0;height:6.4mm;',cw='width:7mm;min-width:7mm;max-width:7mm;';
   var grp=function(arr,keyf){var o=[];arr.forEach(function(c){var k=keyf(c);if(o.length&&o[o.length-1].k===k)o[o.length-1].n++;else o.push({k:k,n:1});});return o;};
-  var mo=grp(cols,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
-  var wk=grp(cols,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
-  var cwf=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'width:15mm;min-width:15mm;max-width:15mm;':cw;};
-  var dy=cols.map(function(c){return '<th style="'+b+cwf(c)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
-  var hr=cols.map(function(c,i){return '<th style="'+b+cwf(c)+'padding:0;">'+_agHrCell(i,'7mm','7pt')+'</th>';}).join('');
-  var rows=stus.map(function(s,ri){
-    var t=_agTotals(s.id);
-    return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
-     +cols.map(function(c){
-       if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';return '<td colspan="'+bd.n+'" rowspan="'+stus.length+'" style="'+b+'background:#E5E7EB;text-align:center;vertical-align:middle;font-size:10pt;font-weight:700;line-height:1.25;padding:1mm;">'+escapeHtml(bd.name)+'</td>';}
-       var m=_agMark(s.id,c.id);return '<td style="'+td+(m==='p'?'':'color:#DC2626;font-weight:700;')+'">'+_AG_SYM[m]+'</td>';}).join('')
-     +['p','l','s','k','x'].map(function(k){return '<td style="'+td+'">'+t[k]+'</td>';}).join('')+'</tr>';
+  // แบ่งคอลัมน์เป็นหลายหน้าตามความกว้างกระดาษ: ทุกหน้าใส่หัวเรื่อง + คอลัมน์ซ้าย (เลขที่/เลขประจำตัว/ชื่อ) ซ้ำ หน้าสุดท้ายมีช่องรวม ม ส ป ก ข
+  var AVAIL=297-14-(10+18+55+16)-10,SUMW=35;
+  var colW=function(i){var c=cols[i];return (c.hol&&gb[c.id]&&gb[c.id].n===1)?15:7;};
+  var wOf=function(a){var t=0;a.forEach(function(i){t+=colW(i);});return t;};
+  var chunks=[],cur=[],w=0;
+  cols.forEach(function(c,i){var wi=colW(i);if(cur.length&&w+wi>AVAIL){chunks.push(cur);cur=[];w=0;}cur.push(i);w+=wi;});
+  chunks.push(cur);
+  var last=chunks[chunks.length-1];
+  if(wOf(last)+SUMW>AVAIL){
+    var half=wOf(last)/2,l1=[],l2=[],acc=0;
+    last.forEach(function(i){if(acc<half){l1.push(i);acc+=colW(i);}else l2.push(i);});
+    if(!l2.length)l2.unshift(l1.pop());
+    chunks[chunks.length-1]=l1;chunks.push(l2);
+  }
+  // แบ่งแถวนักเรียนเป็นช่วง ๆ ให้แต่ละหน้าพอดี (ช่วงสุดท้ายเผื่อที่ให้ช่องลงชื่อ)
+  var RMAX=21,RLAST=sigGet()?17:19,nS=stus.length,blocks=[],nBl=1;
+  while((nBl-1)*RMAX+RLAST<nS)nBl++;
+  if(nBl===1)blocks.push(stus.slice());
+  else{var lastN=Math.min(RLAST,Math.ceil(nS/nBl)),rest=nS-lastN,per=Math.ceil(rest/(nBl-1)),q2=0;
+    for(var bi2=0;bi2<nBl-1;bi2++){blocks.push(stus.slice(q2,Math.min(rest,q2+per)));q2+=per;}
+    blocks.push(stus.slice(rest));}
+  var nPg=chunks.length*blocks.length;
+  var localBands=function(sub){var m={},i=0;while(i<sub.length){if(sub[i].hol){var j=i;while(j+1<sub.length&&sub[j+1].hol&&sub[j+1].hol===sub[i].hol)j++;m[sub[i].id]={n:j-i+1,name:sub[i].hol};for(var k=i+1;k<=j;k++)m[sub[k].id]={skip:1};i=j+1;}else i++;}return m;};
+  var pageList=[];
+  chunks.forEach(function(ix,ci){blocks.forEach(function(bs,bi){pageList.push({ix:ix,bs:bs,ci:ci,bi:bi});});});
+  var pages=pageList.map(function(pg,pi){
+    var ix=pg.ix,bstus=pg.bs,isLastCol=pg.ci===chunks.length-1,isLast=pi===nPg-1;
+    var sub=ix.map(function(i){return cols[i];}),bands=localBands(sub);
+    var cwf=function(c){return (c.hol&&bands[c.id]&&bands[c.id].n===1)?'width:15mm;min-width:15mm;max-width:15mm;':cw;};
+    var mo=grp(sub,function(c){return _agDateObj(c.date).getMonth()+1;}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
+    var wk=grp(sub,function(c){return _agWeekNo(c.date);}).map(function(g){return '<th colspan="'+g.n+'" style="'+b+'">'+g.k+'</th>';}).join('');
+    var dy=sub.map(function(c){return '<th style="'+b+cwf(c)+'">'+_agDateObj(c.date).getDate()+'</th>';}).join('');
+    var hr=sub.map(function(c,k){return '<th style="'+b+cwf(c)+'padding:0;">'+_agHrCell(ix[k],'7mm','7pt')+'</th>';}).join('');
+    var rows=bstus.map(function(s,ri){
+      var t=_agTotals(s.id);
+      return '<tr><td style="'+td+'">'+escapeHtml(String(stuNo(s)||''))+'</td><td style="'+td+'">'+escapeHtml(String(s.id))+'</td><td style="'+td+'text-align:left;padding-left:2mm;white-space:nowrap;">'+escapeHtml(s.name)+'</td><td style="'+b+'"></td>'
+       +sub.map(function(c){
+         if(c.hol){var bd=bands[c.id];if(ri>0||bd.skip)return '';return '<td colspan="'+bd.n+'" rowspan="'+bstus.length+'" style="'+b+'background:#E5E7EB;text-align:center;vertical-align:middle;font-size:10pt;font-weight:700;line-height:1.25;padding:1mm;">'+escapeHtml(bd.name)+'</td>';}
+         var m=_agMark(s.id,c.id);return '<td style="'+td+(m==='p'?'':'color:#DC2626;font-weight:700;')+'">'+_AG_SYM[m]+'</td>';}).join('')
+       +(isLastCol?['p','l','s','k','x'].map(function(k){return '<td style="'+td+'">'+t[k]+'</td>';}).join(''):'')+'</tr>';
+    }).join('');
+    return '<div'+(isLast?'':' style="page-break-after:always;"')+'>'
+     +'<h3>แบบบันทึกเวลาเรียน '+escapeHtml(I.school)+' &nbsp; ภาคเรียนที่ '+I.term+' / '+I.year+'</h3>'
+     +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+' &nbsp; รหัสวิชา '+escapeHtml(I.sub.code||'')+(nPg>1?' &nbsp; (หน้า '+(pi+1)+'/'+nPg+')':'')+'</div>'
+     +'<table style="width:'+(nPg>1?'auto':'100%')+';"><thead>'
+     +'<tr><th rowspan="4" style="'+b+'width:10mm;">เลขที่</th><th rowspan="4" style="'+b+'width:18mm;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+b+'width:55mm;">ชื่อ - สกุล</th><th style="'+b+'text-align:right;padding-right:1mm;width:16mm;">เดือน</th>'+mo+(isLastCol?'<th colspan="5" rowspan="3" style="'+b+'">รวม</th>':'')+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">สัปดาห์ที่</th>'+wk+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">วันที่</th>'+dy+'</tr>'
+     +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">ชั่วโมงที่</th>'+hr+(isLastCol?['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:7mm;">'+x+'</th>';}).join(''):'')+'</tr>'
+     +'</thead><tbody>'+rows+'</tbody></table>'
+     +(isLast?'<div style="margin-top:'+(sigGet()?'14':'6')+'mm;font-size:12pt;text-align:right;">'+_sigSignHTML()+'</div>':'')
+     +'</div>';
   }).join('');
-  var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;width:100%;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;}</style></head><body>'
-   +'<h3>แบบบันทึกเวลาเรียน '+escapeHtml(I.school)+' &nbsp; ภาคเรียนที่ '+I.term+' / '+I.year+'</h3>'
-   +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+' &nbsp; รหัสวิชา '+escapeHtml(I.sub.code||'')+'</div>'
-   +'<table><thead>'
-   +'<tr><th rowspan="4" style="'+b+'width:10mm;">เลขที่</th><th rowspan="4" style="'+b+'width:18mm;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+b+'width:55mm;">ชื่อ - สกุล</th><th style="'+b+'text-align:right;padding-right:1mm;width:16mm;">เดือน</th>'+mo+'<th colspan="5" rowspan="3" style="'+b+'">รวม</th></tr>'
-   +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">สัปดาห์ที่</th>'+wk+'</tr>'
-   +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">วันที่</th>'+dy+'</tr>'
-   +'<tr><th style="'+b+'text-align:right;padding-right:1mm;">ชั่วโมงที่</th>'+hr+['ม','ส','ป','ก','ข'].map(function(x){return '<th style="'+b+'width:7mm;">'+x+'</th>';}).join('')+'</tr>'
-   +'</thead><tbody>'+rows+'</tbody></table>'
-   +'<div style="margin-top:'+(sigGet()?'18':'8')+'mm;font-size:12pt;text-align:right;">'+_sigSignHTML()+'</div>'
-   +'</body></html>';
+  var html='<!DOCTYPE html><html><head><meta charset="UTF-8">'+_SARABUN_LINK+'<title>แบบบันทึกเวลาเรียน</title><style>@page{size:A4 landscape;margin:7mm;}body{font-family:Sarabun,"TH Sarabun New",sans-serif;color:#000;margin:0;}h3{text-align:center;margin:0;font-size:14pt;}.s{text-align:center;font-size:12pt;margin:2px 0 6px;}table{border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;}th{font-size:10pt;font-weight:700;padding:1px;}</style></head><body>'
+   +pages+'</body></html>';
   var w=window.open('','_blank','width=1100,height=800');if(!w){toast('กรุณาอนุญาต Popup เพื่อพิมพ์','warn');return;}
   w.document.write(html);w.document.close();_winPrintWithFont(w,500);
 }
