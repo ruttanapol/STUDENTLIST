@@ -3553,26 +3553,55 @@ function downloadTemplate(){
   toast('ดาวน์โหลด Template แล้ว ✅');
 }
 
+// อ่านชีตเป็นแถว โดยตัดช่วงเซลล์ให้เหลือเท่าที่มีข้อมูลจริง
+// (ไฟล์จากโปรแกรมโรงเรียนมักมีช่วงจัดรูปแบบยาวเป็นล้านแถว ทำให้ sheet_to_json ค้าง)
+const _xlRowsCache=new WeakMap();
+function _xlRows(ws){
+  if(_xlRowsCache.has(ws))return _xlRowsCache.get(ws);
+  let r1=1e9,r2=-1,c1=1e9,c2=-1;
+  for(const k in ws){
+    if(k.charCodeAt(0)===33)continue; // '!'
+    const c=ws[k];if(!c||c.v===undefined||c.v===null||String(c.v).trim()==='')continue;
+    const a=XLSX.utils.decode_cell(k);
+    if(a.r<r1)r1=a.r;if(a.r>r2)r2=a.r;if(a.c<c1)c1=a.c;if(a.c>c2)c2=a.c;
+  }
+  let rows=[];
+  if(r2>=0){
+    // เริ่มที่แถว/คอลัมน์ 0 เสมอ เพื่อให้ตำแหน่งคอลัมน์ตรงกับที่โค้ดอ่านไฟล์คาดไว้
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r2,c:c2}});
+    rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  }
+  _xlRowsCache.set(ws,rows);
+  return rows;
+}
+
 function handleXLUpload(e){
   const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  showActionPopup('กำลังอ่านไฟล์...',file.name,'upload');
   const reader=new FileReader();
+  reader.onerror=function(){closeActionPopup();toast('อ่านไฟล์ไม่ได้','err');};
   reader.onload=function(ev){
-    try{
-      const data=new Uint8Array(ev.target.result);
-      const wb=XLSX.read(data,{type:'array'});
-      const validSheets=wb.SheetNames.filter(n=>{const ws=wb.Sheets[n];const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});return rows.length>3;});
-      if(validSheets.length>1){parseMultiSheet(wb,validSheets,file.name);}
-      else{const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});parseXLRows(rows,file.name);}
-    }catch(err){toast('อ่านไฟล์ไม่ได้: '+err.message,'err');}
+    // รอให้หน้าจอแสดง popup ก่อนค่อยอ่านไฟล์ (กันหน้าจอดูเหมือนค้าง)
+    setTimeout(function(){
+      try{
+        const data=new Uint8Array(ev.target.result);
+        const wb=XLSX.read(data,{type:'array'});
+        const validSheets=wb.SheetNames.filter(n=>_xlRows(wb.Sheets[n]).length>3);
+        if(validSheets.length>1){parseMultiSheet(wb,validSheets,file.name);}
+        else{const ws=wb.Sheets[wb.SheetNames[0]];parseXLRows(_xlRows(ws),file.name);}
+      }catch(err){toast('อ่านไฟล์ไม่ได้: '+err.message,'err');}
+      finally{closeActionPopup();}
+    },60);
   };
-  reader.readAsArrayBuffer(file);e.target.value='';
+  reader.readAsArrayBuffer(file);
 }
 
 function parseMultiSheet(wb,sheetNames,filename){
   xlImportData=[];
   sheetNames.forEach(sheetName=>{
     const ws=wb.Sheets[sheetName];
-    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+    const rows=_xlRows(ws);
     if(!rows.length)return;
     const r0=String(rows[0]?.[0]||'');
     const isBanchang=r0.includes('รายชื่อนักเรียน')||r0.includes('มัธยม')||r0.includes('ประถม');
