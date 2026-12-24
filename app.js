@@ -3737,12 +3737,33 @@ function parseXLRows(rows,filename){
     });
     renderXLPreview(filename+' (รูปแบบรายชื่อ รร.)');return;
   }
-  let headerIdx=0,colMap={id:-1,name:-1,room:-1};
-  for(let r=0;r<Math.min(5,rows.length);r++){const row=rows[r].map(c=>String(c).trim().toLowerCase());row.forEach((cell,ci)=>{if(cell.includes('เลข')&&(cell.includes('ประจำ')||cell.includes('id')))colMap.id=ci;else if(cell==='id'||cell==='student_id'||cell==='รหัส')colMap.id=ci;if(cell.includes('ชื่อ')||cell.includes('name'))colMap.name=ci;if(cell.includes('ห้อง')||cell.includes('room')||cell.includes('class'))colMap.room=ci;});if(colMap.id>=0&&colMap.name>=0){headerIdx=r;break;}}
+  let headerIdx=0,colMap={id:-1,name:-1,room:-1,pre:-1,last:-1};
+  for(let r=0;r<Math.min(5,rows.length);r++){
+    const row=rows[r].map(c=>String(c).trim().toLowerCase());
+    let id=-1,room=-1,pre=-1,last=-1;const nameC=[];
+    row.forEach((cell,ci)=>{
+      if(!cell)return;
+      if(cell.includes('เลข')&&(cell.includes('ประจำ')||cell.includes('id')))id=ci;
+      else if(cell==='id'||cell==='student_id'||cell==='รหัส')id=ci;
+      // คอลัมน์ "ชื่อห้อง/ห้องเรียน/ชั้น" เป็นห้อง ไม่ใช่ชื่อนักเรียน
+      if(cell.includes('ห้อง')||cell.includes('room')||cell.includes('class')||cell.includes('ชั้น')){if(room<0)room=ci;return;}
+      if(cell.includes('โรงเรียน')||cell.includes('school'))return;
+      if(cell.includes('คำนำหน้า')||cell==='prefix'||cell==='title'){pre=ci;return;}
+      if((cell.includes('นามสกุล')&&!cell.includes('ชื่อ'))||cell==='สกุล'||cell==='lastname'||cell==='last name'||cell==='surname'){last=ci;return;}
+      if(cell.includes('ชื่อ')||cell.includes('name'))nameC.push(ci);
+    });
+    if(id>=0&&nameC.length){
+      const full=nameC.find(ci=>row[ci].includes('สกุล')||row[ci].includes('-'));
+      colMap={id,name:full!==undefined?full:nameC[0],room,pre:-1,last:-1};
+      if(full===undefined){colMap.pre=pre;colMap.last=last;}
+      headerIdx=r;break;
+    }
+  }
   if(colMap.id<0)colMap.id=0;if(colMap.name<0)colMap.name=1;if(colMap.room<0)colMap.room=2;
+  const _cell=(r,i)=>i>=0?String(r[i]===undefined||r[i]===null?'':r[i]).trim():'';
   const dataRows=rows.slice(headerIdx+1).filter(r=>String(r[colMap.id]).trim());
   if(!dataRows.length){toast('ไม่พบข้อมูลในไฟล์','warn');return;}
-  xlImportData=dataRows.map(r=>({id:String(r[colMap.id]).trim(),name:String(r[colMap.name]).trim(),room:String(r[colMap.room]||'').trim()})).filter(r=>r.id&&r.name);
+  xlImportData=dataRows.map(r=>({id:_cell(r,colMap.id),name:[_cell(r,colMap.pre),_cell(r,colMap.name),_cell(r,colMap.last)].filter(Boolean).join(' '),room:_cell(r,colMap.room)})).filter(r=>r.id&&r.name);
   renderXLPreview(filename);
 }
 
