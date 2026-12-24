@@ -5547,6 +5547,89 @@ function viewRoomStudents(room) {
   document.getElementById('room-stu-modal').style.display = 'flex';
 }
 
+// ===== แก้เลขที่นักเรียนทีเดียวทั้งห้อง =====
+var _seqBulkRoom='';
+function _seqBulkStus(){
+  return (DB.students||[]).filter(function(x){return x.room===_seqBulkRoom&&(!x.status||x.status==='active');}).sort(stuCmp);
+}
+function openSeqBulk(){
+  var t=document.getElementById('room-stu-modal-title');
+  _seqBulkRoom=t?t.textContent.replace('🏫 ','').trim():'';
+  if(!_seqBulkRoom)return;
+  document.getElementById('seq-bulk-title').textContent='แก้เลขที่ '+_seqBulkRoom;
+  var stus=_seqBulkStus();
+  if(!stus.length){toast('ห้องนี้ยังไม่มีนักเรียนที่เรียนอยู่','warn');return;}
+  document.getElementById('seq-bulk-list').innerHTML=stus.map(function(s,i){
+    return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);" data-sid="'+escapeHtml(s.id)+'">'
+     +'<input type="text" inputmode="numeric" class="seq-bulk-in" value="'+stuNo(s)+'" oninput="seqBulkCheck()" style="width:64px;flex-shrink:0;text-align:center;font-size:16px;font-weight:800;padding:8px 4px;">'
+     +'<div style="min-width:0;"><div style="font-size:14px;font-weight:700;color:var(--text);">'+escapeHtml(s.name)+'</div><div style="font-size:12px;color:var(--text2);">🪪 '+escapeHtml(s.id)+'</div></div></div>';
+  }).join('');
+  document.getElementById('seq-bulk-modal').style.display='flex';
+  seqBulkCheck();
+}
+function closeSeqBulk(){document.getElementById('seq-bulk-modal').style.display='none';}
+function _seqBulkRows(){
+  return Array.prototype.map.call(document.querySelectorAll('#seq-bulk-list > div'),function(d){
+    return {row:d,sid:d.getAttribute('data-sid'),inp:d.querySelector('input')};
+  });
+}
+// ตรวจเลขซ้ำ/ว่าง/ไม่ใช่ตัวเลข แล้วไฮไลต์แถว  คืน true ถ้าใช้ได้
+function seqBulkCheck(){
+  var rows=_seqBulkRows(),cnt={},bad=0,empty=0;
+  rows.forEach(function(r){var v=parseInt(r.inp.value,10);if(v>0)cnt[v]=(cnt[v]||0)+1;});
+  rows.forEach(function(r){
+    var v=parseInt(r.inp.value,10),isBad=false;
+    if(!(v>0)){isBad=true;empty++;}else if(cnt[v]>1){isBad=true;bad++;}
+    r.row.style.background=isBad?'#FEF3C7':'';
+  });
+  var msg=document.getElementById('seq-bulk-msg');
+  if(empty){msg.style.color='#B45309';msg.textContent='มี '+empty+' ช่องที่ยังว่าง/ไม่ใช่ตัวเลข';return false;}
+  if(bad){msg.style.color='#B45309';msg.textContent='เลขซ้ำ '+bad+' ช่อง (แถวสีเหลือง) แก้ก่อนบันทึก';return false;}
+  msg.style.color='#16A34A';msg.textContent='เลขที่ไม่ซ้ำ พร้อมบันทึก';return true;
+}
+function _seqBulkSex(n){
+  n=String(n||'').trim();
+  if(/^(เด็กหญิง|ด\.ญ\.|ดญ\.|นางสาว|น\.ส\.|นส\.|นาง)/.test(n))return 1;
+  return 0;
+}
+function _seqBulkBare(n){
+  return String(n||'').trim().replace(/^(เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.|ดช\.|ดญ\.|นางสาว|น\.ส\.|นส\.|นาย|นาง)\s*/,'');
+}
+function seqBulkSort(mode){
+  var stus=_seqBulkStus().slice();
+  var cmpId=function(a,b){return String(a.id).localeCompare(String(b.id),'th',{numeric:true});};
+  var cmpName=function(a,b){return _seqBulkBare(a.name).localeCompare(_seqBulkBare(b.name),'th')||cmpId(a,b);};
+  if(mode==='id')stus.sort(cmpId);
+  else if(mode==='name')stus.sort(cmpName);
+  else stus.sort(function(a,b){return (_seqBulkSex(a.name)-_seqBulkSex(b.name))||cmpName(a,b);});
+  var pos={};stus.forEach(function(s,i){pos[s.id]=i+1;});
+  _seqBulkRows().forEach(function(r){r.inp.value=pos[r.sid]||'';});
+  seqBulkCheck();
+}
+async function saveSeqBulk(){
+  if(!seqBulkCheck()){toast('แก้เลขที่ซ้ำ/ว่างก่อนบันทึก','warn');return;}
+  var room=_seqBulkRoom;
+  var rows=_seqBulkRows().map(function(r){return {sid:r.sid,v:parseInt(r.inp.value,10)};});
+  var bak=JSON.stringify((DB.seqNums||{})[room]||{});
+  showActionPopup('กำลังบันทึกเลขที่','ห้อง '+room,'edit');
+  try{
+    if(!DB.seqNums)DB.seqNums={};
+    var m=DB.seqNums[room]=DB.seqNums[room]||{};
+    rows.forEach(function(r){m[r.sid]=r.v;});
+    _renumberRoom(room,null); // เรียงใหม่ให้เป็น 1..n ต่อเนื่อง
+    await sbSaveSettings('seq_nums',DB.seqNums);
+    closeSeqBulk();
+    try{renderRoomModal(DB.students.filter(function(s){return s.room===room;}));}catch(e){}
+    try{if(typeof _gsRefreshIfOpen==='function')_gsRefreshIfOpen();}catch(e){}
+    try{renderManage();}catch(e){}
+    actionPopupDone('แก้เลขที่เรียบร้อย ✅','ห้อง '+room+' · '+rows.length+' คน','edit');
+  }catch(e){
+    DB.seqNums[room]=JSON.parse(bak);
+    try{actionPopupError('บันทึกไม่สำเร็จ: '+e.message);}catch(_){closeActionPopup();}
+    toast('บันทึกเลขที่ไม่สำเร็จ: '+e.message,'err');
+  }
+}
+
 function filterRoomModal() {
   const q = (document.getElementById('room-stu-search').value || '').toLowerCase();
   const title = document.getElementById('room-stu-modal-title').textContent.replace('🏫 ','');
