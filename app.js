@@ -3747,6 +3747,7 @@ function parseXLRows(rows,filename){
 }
 
 function renderXLPreview(filename){
+  if(_xlParseOnly)return;
   const preview=document.getElementById('xl-preview');
   const infoEl=document.getElementById('xl-preview-info');
   const warnEl=document.getElementById('xl-preview-warn');
@@ -4739,6 +4740,7 @@ async function confirmXLImport(){
   showActionPopup('กำลังอัพโหลด...','เตรียมบันทึกรายชื่อ '+newStudents.length+' คน...','upload');
   try {
     await sbImportStudents(newStudents);
+    try{await _seqKeepImportOrder(newStudents);}catch(_){}
     const newRooms=[...new Set(newStudents.map(s=>s.room))].filter(r=>!DB.rooms.includes(r));
     if(newRooms.length){
       DB.rooms=[...new Set([...DB.rooms,...newRooms])].sort();
@@ -5606,6 +5608,61 @@ function seqBulkSort(mode){
   _seqBulkRows().forEach(function(r){r.inp.value=pos[r.sid]||'';});
   seqBulkCheck();
 }
+// เก็บลำดับตามไฟล์ตอนนำเข้า: นักเรียนใหม่ต่อท้ายคนเดิมของห้อง เรียงตามแถวในไฟล์
+async function _seqKeepImportOrder(newStus){
+  if(!DB.seqNums)DB.seqNums={};
+  var byRoom={};
+  newStus.forEach(function(n){if(n.room)(byRoom[n.room]=byRoom[n.room]||[]).push(n.id);});
+  Object.keys(byRoom).forEach(function(room){
+    var ids={};byRoom[room].forEach(function(i){ids[i]=1;});
+    var old=(DB.students||[]).filter(function(x){return x.room===room&&!ids[x.id]&&(!x.status||x.status==='active');}).sort(stuCmp);
+    var m=DB.seqNums[room]=DB.seqNums[room]||{},k=0;
+    old.forEach(function(x){m[x.id]=++k;});
+    byRoom[room].forEach(function(id){m[id]=++k;});
+  });
+  await sbSaveSettings('seq_nums',DB.seqNums);
+}
+// อ่านลำดับนักเรียนจากไฟล์ Excel (ไม่นำเข้า แค่ดูลำดับ) แล้วเรียงเลขที่ในหน้าแก้เลขที่ตามนั้น
+var _xlParseOnly=false;
+function seqBulkFromFile(){
+  var inp=document.getElementById('seq-bulk-file');
+  if(inp)inp.click();
+}
+function seqBulkFileChosen(e){
+  var file=e.target.files&&e.target.files[0];if(!file)return;
+  e.target.value='';
+  showActionPopup('กำลังอ่านไฟล์...',file.name,'upload');
+  var reader=new FileReader();
+  reader.onerror=function(){closeActionPopup();toast('อ่านไฟล์ไม่ได้','err');};
+  reader.onload=function(ev){
+    setTimeout(function(){
+      var saved=xlImportData,got=[];
+      try{
+        var wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+        var valid=wb.SheetNames.filter(function(n){return _xlRows(wb.Sheets[n]).length>3;});
+        _xlParseOnly=true;xlImportData=[];
+        if(valid.length>1)parseMultiSheet(wb,valid,file.name);
+        else parseXLRows(_xlRows(wb.Sheets[wb.SheetNames[0]]),file.name);
+        got=xlImportData.slice();
+      }catch(err){toast('อ่านไฟล์ไม่ได้: '+err.message,'err');}
+      finally{_xlParseOnly=false;xlImportData=saved;closeActionPopup();}
+      if(!got.length){toast('ไม่พบรายชื่อในไฟล์','warn');return;}
+      var mine={};_seqBulkStus().forEach(function(s){mine[s.id]=1;});
+      var list=got.filter(function(r){return r.room===_seqBulkRoom&&mine[r.id];});
+      if(!list.length)list=got.filter(function(r){return mine[r.id];}); // ชื่อห้องในไฟล์ไม่ตรง: จับคู่ด้วยรหัสแทน
+      if(!list.length){toast('ไม่พบนักเรียนห้องนี้ในไฟล์','warn');return;}
+      var pos={},k=0;
+      list.forEach(function(r){if(!pos[r.id])pos[r.id]=++k;});
+      var rest=_seqBulkStus().filter(function(s){return !pos[s.id];}).sort(function(a,b){return String(a.id).localeCompare(String(b.id),'th',{numeric:true});});
+      rest.forEach(function(s){pos[s.id]=++k;});
+      _seqBulkRows().forEach(function(r){r.inp.value=pos[r.sid]||'';});
+      seqBulkCheck();
+      toast('เรียงตามไฟล์แล้ว '+list.length+' คน'+(rest.length?' (ไม่อยู่ในไฟล์ '+rest.length+' คน ต่อท้าย)':'')+' กดบันทึกเพื่อยืนยัน');
+    },60);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
 async function saveSeqBulk(){
   if(!seqBulkCheck()){toast('แก้เลขที่ซ้ำ/ว่างก่อนบันทึก','warn');return;}
   var room=_seqBulkRoom;

@@ -11,10 +11,10 @@
 <title>TaskGenius</title>
 <script>
 /* ตรวจเวอร์ชัน: ถ้ามีเวอร์ชันใหม่บนเซิร์ฟเวอร์ ให้โหลดหน้าใหม่ข้ามแคช (เลข APP_VER ต้องตรงกับ version.json) */
-var APP_VER='8.73';
+var APP_VER='8.74';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.v&&j.v!==APP_VER&&location.search.indexOf('_v='+j.v)<0){location.replace(location.pathname+'?_v='+j.v+location.hash);}}).catch(function(){});}catch(e){}})();
 </script>
-<link rel="stylesheet" href="style.css?v=8.73">
+<link rel="stylesheet" href="style.css?v=8.74">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -2367,6 +2367,8 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
         <button onclick="seqBulkSort('id')" class="mini-btn" style="font-size:13px;padding:7px 11px;min-height:0;">เรียงตามรหัส</button>
         <button onclick="seqBulkSort('name')" class="mini-btn" style="font-size:13px;padding:7px 11px;min-height:0;">เรียงตามชื่อ ก-ฮ</button>
         <button onclick="seqBulkSort('sex')" class="mini-btn" style="font-size:13px;padding:7px 11px;min-height:0;">ชาย-หญิง</button>
+        <button onclick="seqBulkFromFile()" class="mini-btn" style="font-size:13px;padding:7px 11px;min-height:0;">เรียงตามไฟล์ต้นฉบับ</button>
+        <input type="file" id="seq-bulk-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="seqBulkFileChosen(event)">
       </div>
       <div id="seq-bulk-msg" style="font-size:12px;font-weight:700;margin-top:8px;min-height:16px;"></div>
     </div>
@@ -2473,7 +2475,7 @@ CREATE POLICY "teachers_delete_admin_only" ON teachers FOR DELETE
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 
-<script src="app.js?v=8.73"></script>
+<script src="app.js?v=8.74"></script>
 
 <!-- ===== RENEWAL MODAL ===== -->
 <div id="renewal-modal" style="display:none;position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:0;">
