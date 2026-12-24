@@ -2210,7 +2210,28 @@ var STU_AV_N=39;
 var STU_AV_COL=["#EA8A1A", "#A16207", "#EC4899", "#16A34A", "#EA580C", "#E879A0", "#F97316", "#8B5CF6", "#64748B", "#D97706", "#DC2626", "#5B7DB1", "#EC6FA0", "#6B7280", "#F97316", "#16A34A", "#3B82F6", "#D4A106", "#8B7FB8", "#6B7A99", "#EA8A1A", "#EC4899", "#E879A0", "#3B82F6", "#D4A106", "#DB5C8A", "#F97316", "#A16207", "#22A55A", "#475569", "#64748B", "#D9A404", "#EA8A1A", "#E11D74", "#A16207", "#D97706", "#5B6B8C", "#D4A106", "#E05A4F"];
 function _stuMix(h,t,f){var a=[1,3,5].map(function(i){return parseInt(h.substr(i,2),16);}),b=[1,3,5].map(function(i){return parseInt(t.substr(i,2),16);});return '#'+a.map(function(v,i){var x=Math.round(v+(b[i]-v)*f);return (x<16?'0':'')+x.toString(16);}).join('');}
 function _stuLum(h){var c=[1,3,5].map(function(i){var v=parseInt(h.substr(i,2),16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];}
-function stuAvIdx(sid){return _stuHash('a'+stuAvatarSeed(sid))%STU_AV_N;}
+// ตัวละครที่ใช้จริง: ค่าที่สุ่มไว้บนเซิร์ฟเวอร์ → (ของเดิมในเครื่อง) → ค่าเริ่มต้นจากรหัส  ยูนิคอน (7) ได้จากการสุ่มเท่านั้น
+var STU_UNI=7,_stuAvSrv={},_stuAvBusy=false;
+function stuAvIdx(sid){
+  var st=_stuAvSrv[_stuAvKey(sid)];
+  if(st&&typeof st.idx==='number'&&st.idx>=0)return st.idx;
+  var i=_stuHash('a'+stuAvatarSeed(sid))%STU_AV_N;
+  return i===STU_UNI?STU_UNI+1:i;
+}
+function stuAvLeft(sid){var st=_stuAvSrv[_stuAvKey(sid)];return st&&typeof st.left==='number'?st.left:3;}
+async function stuAvLoad(sid){
+  var k=_stuAvKey(sid);
+  if(_stuAvSrv[k]||!_currentStuTeacher)return;
+  _stuAvSrv[k]={idx:null,left:3,loading:true};
+  try{
+    var r=await SB.rpc('get_my_avatar',{p_teacher:String(_currentStuTeacher.id),p_student:String(sid)});
+    if(r.error)throw r.error;
+    var d=r.data||{};
+    _stuAvSrv[k]={idx:(typeof d.idx==='number'?d.idx:null),left:(typeof d.left==='number'?d.left:3)};
+    if(_currentStuDB&&_currentStuId===sid)renderStudentView(_currentStuDB.student,_currentStuDB);
+  }catch(e){delete _stuAvSrv[k];}
+}
+
 function stuAvTheme(sid){var base=STU_AV_COL[stuAvIdx(sid)]||'#7C3AED',c=base,n=0;while(1.05/(_stuLum(c)+0.05)<2.8&&n<8){c=_stuMix(c,'#000000',0.12);n++;}
   return {c1:c,c2:_stuMix(c,'#000000',0.22),tint:_stuMix(base,'#FFFFFF',0.78),page:_stuMix(base,'#FFFFFF',0.9),shadow:'rgba('+[1,3,5].map(function(i){return parseInt(c.substr(i,2),16);}).join(',')+',0.32)'};}
 function stuApplyAvTheme(sid){var sl=document.getElementById('stu-score-slot');if(!sl)return;var t=stuAvTheme(sid);sl.style.setProperty('--term-hero','linear-gradient(135deg,'+t.c1+','+t.c2+')');sl.style.setProperty('--av-shadow',t.shadow);document.body.style.background=t.page;document.documentElement.style.background=t.page;}
@@ -2218,20 +2239,65 @@ var STU_AV_BG=[['#FDE68A','#F59E0B'],['#BFDBFE','#3B82F6'],['#FBCFE8','#EC4899']
 function _stuHash(str){var h=2166136261;str=String(str);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function _stuAvKey(sid){return 'tg_avatar_'+(_currentStuTeacher?_currentStuTeacher.id:'')+'_'+sid;}
 function stuAvatarSeed(sid){var v=null;try{v=localStorage.getItem(_stuAvKey(sid));}catch(e){}return v!==null&&v!==''&&!isNaN(parseInt(v))?parseInt(v):_stuHash(sid);}
-function stuAvatarReroll(){
-  var sid=_currentStuId;if(!sid)return;
-  var cur=stuAvatarSeed(sid),n;
-  do{n=Math.floor(Math.random()*1000000);}while((_stuHash('a'+n))%STU_AV_N===(_stuHash('a'+cur))%STU_AV_N);
-  try{localStorage.setItem(_stuAvKey(sid),String(n));}catch(e){}
-  if(_currentStuDB)renderStudentView(_currentStuDB.student,_currentStuDB);
+async function stuAvatarReroll(){
+  var sid=_currentStuId;if(!sid||_stuAvBusy)return;
+  var k=_stuAvKey(sid);
+  if(stuAvLeft(sid)<=0){toast('วันนี้สุ่มครบ 3 ครั้งแล้ว พรุ่งนี้มาสุ่มใหม่นะ 🎲','warn');return;}
+  _stuAvBusy=true;
+  var btn=document.getElementById('stu-av-btn');if(btn)btn.style.opacity='.5';
+  try{
+    var r=await SB.rpc('roll_my_avatar',{p_teacher:String(_currentStuTeacher.id),p_student:String(sid)});
+    if(r.error)throw r.error;
+    var d=r.data||{};
+    if(d.error==='limit'){_stuAvSrv[k]={idx:d.idx,left:0};toast('วันนี้สุ่มครบ 3 ครั้งแล้ว พรุ่งนี้มาสุ่มใหม่นะ 🎲','warn');}
+    else{
+      _stuAvSrv[k]={idx:d.idx,left:d.left};
+      if(_currentStuDB)renderStudentView(_currentStuDB.student,_currentStuDB);
+      if(d.rare)stuUnicornFx();
+      else toast(d.left>0?'ได้ตัวละครใหม่แล้ว! วันนี้เหลือสุ่มได้อีก '+d.left+' ครั้ง':'ได้ตัวละครใหม่แล้ว! วันนี้สุ่มครบ 3 ครั้งแล้ว');
+    }
+  }catch(e){toast('สุ่มไม่สำเร็จ ลองใหม่อีกครั้ง','err');}
+  finally{_stuAvBusy=false;var b2=document.getElementById('stu-av-btn');if(b2)b2.style.opacity='';}
+}
+// เอฟเฟกต์ตอนสุ่มได้ยูนิคอน (ตัวหายาก)
+function stuUnicornFx(){
+  _stuUniCss();
+  var cols=['#ef4444','#f59e0b','#eab308','#22c55e','#06b6d4','#6366f1','#d946ef'],h='';
+  for(var i=0;i<70;i++){
+    h+='<i style="position:absolute;top:0;left:'+(Math.random()*100)+'%;width:'+(6+Math.random()*6)+'px;height:'+(10+Math.random()*8)+'px;background:'+cols[i%cols.length]+';border-radius:2px;animation:uniFall '+(2.2+Math.random()*1.8)+'s linear '+(Math.random()*1.2)+'s forwards;"></i>';
+  }
+  var old=document.getElementById('uni-fx');if(old)old.remove();
+  var o=document.createElement('div');o.id='uni-fx';
+  o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(88,28,135,.55);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
+  o.innerHTML=h+'<div style="position:relative;text-align:center;animation:uniPop .6s ease-out both;">'
+    +'<div style="font-size:26px;font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.4);">✨ สุ่มได้ตัวหายาก! ✨</div>'
+    +'<div style="margin:14px auto;width:150px;height:150px;border-radius:50%;padding:6px;box-sizing:border-box;" class="uni-ring"><div style="width:100%;height:100%;border-radius:50%;background:#F3E8FF;display:flex;align-items:center;justify-content:center;"><img src="avatars/s08.png" alt="" style="width:86%;height:86%;object-fit:contain;"></div></div>'
+    +'<div style="font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.4);">🦄 ยูนิคอน</div>'
+    +'<div style="font-size:13px;color:#F3E8FF;margin-top:6px;">แตะเพื่อปิด</div></div>';
+  o.onclick=function(){o.remove();};
+  document.body.appendChild(o);
+  setTimeout(function(){if(o.parentNode)o.remove();},6000);
+}
+function _stuUniCss(){
+  if(document.getElementById('uni-fx-css'))return;
+  var st=document.createElement('style');st.id='uni-fx-css';
+  st.textContent='@keyframes uniFall{0%{transform:translateY(-12vh) rotate(0);opacity:1}100%{transform:translateY(112vh) rotate(720deg);opacity:.9}}'
+   +'@keyframes uniPop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}'
+   +'@keyframes uniSpin{to{transform:rotate(360deg)}}@keyframes uniTw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.1)}}'
+   +'.uni-ring{background:conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#6366f1,#d946ef,#ef4444)!important;animation:uniSpin 3s linear infinite}';
+  document.head.appendChild(st);
 }
 function stuAvatarHtml(sid,size,ring,badge){
-  var seed=stuAvatarSeed(sid),ai=_stuHash('a'+seed)%STU_AV_N,em=STU_AVATARS[ai%STU_AVATARS.length],bg=[stuAvTheme(sid).tint];
+  var ai=stuAvIdx(sid),em=STU_AVATARS[ai%STU_AVATARS.length],bg=[stuAvTheme(sid).tint],uni=(ai===STU_UNI),left=stuAvLeft(sid);
+  if(uni)_stuUniCss();
   var inner='<img src="avatars/s'+(ai<9?'0':'')+(ai+1)+'.png" alt="" draggable="false" style="width:86%;height:86%;object-fit:contain;display:block;" onerror="this.outerHTML=this.getAttribute(\'data-em\')" data-em="'+em+'">';
-  return '<div style="position:relative;width:'+size+'px;height:'+size+'px;flex:none;">'
-    +'<div style="width:100%;height:100%;border-radius:50%;background:'+bg[0]+';border:3px solid '+(ring||'#fff')+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;overflow:hidden;">'+inner+'</div>'
+  var face='<div style="width:100%;height:100%;border-radius:50%;background:'+bg[0]+';border:'+(uni?'0':'3px solid '+(ring||'#fff'))+';box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:'+Math.round(size*0.55)+'px;box-sizing:border-box;overflow:hidden;">'+inner+'</div>';
+  var core=uni?'<div class="uni-ring" style="width:100%;height:100%;border-radius:50%;padding:4px;box-sizing:border-box;box-shadow:0 0 14px rgba(217,70,239,.55);"><div style="width:100%;height:100%;border-radius:50%;overflow:hidden;">'+face+'</div></div>'
+    +'<span style="position:absolute;left:-4px;top:2px;font-size:'+Math.round(size*0.2)+'px;animation:uniTw 1.6s ease-in-out infinite;">✨</span><span style="position:absolute;right:2px;top:-6px;font-size:'+Math.round(size*0.16)+'px;animation:uniTw 1.6s ease-in-out .8s infinite;">✨</span>'
+    :face;
+  return '<div style="position:relative;width:'+size+'px;height:'+size+'px;flex:none;">'+core
     +(badge?'<div style="position:absolute;top:-6px;right:-6px;font-size:'+Math.round(size*0.34)+'px;">'+badge+'</div>':'')
-    +'<button type="button" onclick="stuAvatarReroll()" title="สุ่มตัวละครใหม่" style="position:absolute;right:-6px;bottom:-4px;width:'+Math.round(size*0.42)+'px;height:'+Math.round(size*0.42)+'px;border-radius:50%;border:2px solid #fff;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:'+Math.round(size*0.26)+'px;line-height:1;padding:0;cursor:pointer;">🎲</button></div>';
+    +'<button type="button" id="stu-av-btn" onclick="stuAvatarReroll()" title="สุ่มตัวละครใหม่ (เหลือ '+left+'/3 วันนี้)" style="position:absolute;right:-8px;bottom:-4px;min-width:'+Math.round(size*0.42)+'px;height:'+Math.round(size*0.42)+'px;border-radius:'+Math.round(size*0.21)+'px;border:2px solid #fff;background:'+(left>0?'#fff':'#E2E8F0')+';box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:'+Math.round(size*0.2)+'px;font-weight:800;color:#475569;line-height:1;padding:0 '+Math.round(size*0.05)+'px;cursor:pointer;white-space:nowrap;">🎲'+left+'</button></div>';
 }
 function stuTeacherCardRender(){
   var box=document.getElementById('stu-teacher-slot');if(!box)return;
@@ -2328,6 +2394,7 @@ function renderStudentView(s, stuDB){
   (function(){
     var ring=(done.length&&totalMax>=100)?gradeColor(calcGrade(scorePct)):'#fff';
     var bdg=(done.length&&done.length===roomHWs.length)?'🏅':'';
+    try{stuAvLoad(s.id);}catch(e){}
     var av=document.getElementById('stu-topbar-avatar');if(av)av.innerHTML=stuAvatarHtml(s.id,(window.innerWidth||400)>=700?136:84,ring,bdg);
     stuApplyAvTheme(s.id);
     try{stuMediaRender();}catch(e){}
