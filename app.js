@@ -8124,7 +8124,7 @@ function _agExportPDF(){
     }).join('');
     return '<div'+(isLast?'':' style="page-break-after:always;"')+'>'
      +'<h3>แบบบันทึกเวลาเรียน '+escapeHtml(I.school)+' &nbsp; ภาคเรียนที่ '+I.term+' / '+I.year+'</h3>'
-     +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+' &nbsp; รหัสวิชา '+escapeHtml(I.sub.code||'')+(nPg>1?' &nbsp; (หน้า '+(pi+1)+'/'+nPg+')':'')+'</div>'
+     +'<div class="s">ชั้น '+escapeHtml(_ag.room)+' &nbsp; รายวิชา '+escapeHtml(I.sub.name)+(nPg>1?' &nbsp; (หน้า '+(pi+1)+'/'+nPg+')':'')+'</div>'
      +'<table style="width:'+(nPg>1?'auto':'99.4%')+';"><thead>'
      +'<tr><th rowspan="4" style="'+b+'width:7mm;">เลขที่</th><th rowspan="4" style="'+b+'width:14mm;">เลข<br>ประจำตัว</th><th rowspan="4" style="'+b+'width:38mm;">ชื่อ - สกุล</th><th style="'+b+'text-align:right;padding-right:0.8mm;width:11mm;">เดือน</th>'+mo+(isLastCol?'<th colspan="5" rowspan="3" style="'+b+'">รวม</th>':'')+'</tr>'
      +'<tr><th style="'+b+'text-align:right;padding-right:0.8mm;">สัปดาห์ที่</th>'+wk+'</tr>'
