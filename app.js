@@ -801,7 +801,7 @@ async function sbAddStudent(stu) {
 
 async function sbUpdateStudent(oldId, stu) {
   if(USE_SUPABASE) {
-    const {error} = await SB.from('students').update({id:stu.id,name:stu.name,room:stu.room}).eq('id', oldId);
+    const {error} = await SB.from('students').update({id:stu.id,name:stu.name,room:stu.room}).eq('id', oldId).eq('teacher_id', CURRENT_TEACHER?CURRENT_TEACHER.id:'');
     if(error) throw error;
     // ถ้า id เปลี่ยน ต้องย้าย submissions
     if(oldId !== stu.id) {
@@ -843,7 +843,7 @@ async function sbDeleteStudent(id) {
   if(USE_SUPABASE) {
     const tid = CURRENT_TEACHER ? CURRENT_TEACHER.id : '';
     await SB.from('submissions').delete().eq('student_id', id).eq('teacher_id', tid);
-    const {error} = await SB.from('students').delete().eq('id', id);
+    const {error} = await SB.from('students').delete().eq('id', id).eq('teacher_id', tid);
     if(error) throw error;
     await reloadStudents();
   } else {
@@ -971,8 +971,8 @@ async function sbImportStudents(students) {
     for(let i = 0; i < rows.length; i += CHUNK) {
       const chunk = rows.slice(i, i + CHUNK);
 
-      // กุญแจหลักของตาราง students คือ id อย่างเดียว → upsert ที่ id ส่งทีเดียวทั้งก้อน (ข้ามรหัสที่มีอยู่แล้ว)
-      let {error} = await SB.from('students').upsert(chunk, {onConflict:'id', ignoreDuplicates:true});
+      // กุญแจหลักของตาราง students คือ (id, teacher_id) → ครูหลายคนมีนักเรียนรหัสเดียวกันได้ ข้ามเฉพาะที่ครูคนนี้มีอยู่แล้ว (เดิม: id อย่างเดียว → upsert ที่ id ส่งทีเดียวทั้งก้อน (ข้ามรหัสที่มีอยู่แล้ว)
+      let {error} = await SB.from('students').upsert(chunk, {onConflict:'id,teacher_id', ignoreDuplicates:true});
 
       if(error) {
         // Fallback: insert ทีละแถว (ครั้งละ 10 แถวพร้อมกัน) ข้าม duplicate
@@ -5094,7 +5094,8 @@ async function cleanOrphanData() {
 
     // ดึงข้อมูลค้างแล้วลบทีละตัว
     const {data:stuData} = await SB.from('students').select('id,teacher_id');
-    const orphanStuIds = (stuData||[]).filter(r => !teacherIds.includes(r.teacher_id)).map(r => r.id);
+    const orphanStuRows = (stuData||[]).filter(r => !teacherIds.includes(r.teacher_id));
+    const orphanStuIds = orphanStuRows.map(r => r.id);
 
     const {data:hwData} = await SB.from('homeworks').select('id,teacher_id');
     const orphanHwIds = (hwData||[]).filter(r => !teacherIds.includes(r.teacher_id)).map(r => r.id);
@@ -5105,7 +5106,7 @@ async function cleanOrphanData() {
     // ลบข้อมูลค้าง
     if(orphanSubIds.length) await SB.from('submissions').delete().in('id', orphanSubIds);
     if(orphanHwIds.length) await SB.from('homeworks').delete().in('id', orphanHwIds);
-    if(orphanStuIds.length) await SB.from('students').delete().in('id', orphanStuIds);
+    if(orphanStuRows.length){const _g={};orphanStuRows.forEach(r=>{(_g[r.teacher_id]=_g[r.teacher_id]||[]).push(r.id);});for(const t in _g)await SB.from('students').delete().eq('teacher_id',t).in('id',_g[t]);}
 
     statsEl.innerHTML = `
       <div style="background:var(--green-light);border-radius:10px;padding:12px 14px;">
